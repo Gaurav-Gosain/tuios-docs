@@ -15,6 +15,7 @@ import {
 } from "@/lib/hero/scene";
 import themePalettes from "@/media/palettes.json";
 import { ExplodedHeroMotion } from "./exploded-hero-motion";
+import { COFFEE_RECT, CoffeeWindow } from "./hero-coffee";
 import "./exploded-hero.css";
 
 /**
@@ -736,6 +737,8 @@ export function ExplodedHero() {
               <Plane layer="scratch">
                 <Shade layer="scratch" rect={scratch.rect} />
                 <SheetView sheet={scratch} anim="xh-focus-scratch" />
+                <Shade layer="scratch" rect={COFFEE_RECT} />
+                <CoffeeWindow />
               </Plane>
 
               <Plane layer="chrome">

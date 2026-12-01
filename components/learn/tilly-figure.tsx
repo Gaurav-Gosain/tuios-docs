@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import type { TillyMood } from "@/lib/learn/tilly";
 
 /**
@@ -128,6 +128,8 @@ export function TillyFigure({
   standalone = false,
   svgRef,
   title = "Tilly, the tuios mascot",
+  viewBox = "0 0 120 128",
+  holding,
 }: {
   mood?: TillyMood;
   className?: string;
@@ -135,6 +137,13 @@ export function TillyFigure({
   standalone?: boolean;
   svgRef?: React.Ref<SVGSVGElement>;
   title?: string;
+  /** A wider box leaves room for what Tilly holds. */
+  viewBox?: string;
+  /**
+   * Drawn last in the body, so it moves with Tilly and lies over the shell,
+   * such as the mug in components/kofi.tsx.
+   */
+  holding?: ReactNode;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const gid = standalone ? "tilly-shell-fill" : `tilly-shell-${uid}`;
@@ -148,7 +157,7 @@ export function TillyFigure({
     <svg
       ref={svgRef}
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 120 128"
+      viewBox={viewBox}
       className={`tilly${className ? ` ${className}` : ""}`}
       data-mood={mood}
       role="img"
@@ -334,6 +343,7 @@ export function TillyFigure({
                 <rect x="77" y="81.5" width="9" height="4" rx="2" />
               </g>
             </g>
+            {holding}
           </g>
         </g>
       </g>

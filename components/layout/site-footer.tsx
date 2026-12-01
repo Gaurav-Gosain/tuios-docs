@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { BrandLockup } from "@/components/brand";
+import { TillyCoffee } from "@/components/kofi";
+import { site } from "@/lib/site";
+import { FooterDock } from "./footer-dock";
 import { OfficialSources } from "./official-sources";
 
 const columns = [
@@ -46,6 +49,9 @@ const columns = [
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-fd-border border-t">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-4 md:px-6">
+        <FooterDock />
+      </div>
       <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 md:grid-cols-4 md:px-6">
         <div className="col-span-2 md:col-span-1">
           <Link href="/" className="inline-flex items-center">
@@ -55,6 +61,21 @@ export function SiteFooter() {
             A terminal window manager that knows what your agents are doing. MIT
             licensed.
           </p>
+          <a
+            href={site.kofi}
+            target="_blank"
+            rel="noopener"
+            className="group mt-5 inline-flex items-center gap-3 text-fd-muted-foreground text-sm transition-colors hover:text-fd-primary dark:text-fd-foreground/80"
+          >
+            <TillyCoffee
+              className="h-14 w-auto shrink-0 transition-transform group-hover:-rotate-3"
+              title="Tilly holds a mug of coffee"
+            />
+            <span>
+              Tilly runs on coffee.
+              <span className="sr-only"> Buy Tilly a coffee on Ko-fi.</span>
+            </span>
+          </a>
         </div>
         {columns.map((column) => (
           <nav key={column.title} aria-label={column.title}>

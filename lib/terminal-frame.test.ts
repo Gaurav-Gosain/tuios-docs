@@ -5,7 +5,8 @@ import {
   DIVIDER_COL,
   REVIEW_SCREENS,
 } from "@/components/docs/review-walkthrough";
-import { frameProblems, type WidthFn } from "./terminal-frame";
+import { COFFEE_RECT, COFFEE_ROWS } from "@/components/home/hero-coffee";
+import { frameProblems, rowWidth, type WidthFn } from "./terminal-frame";
 
 // Bun.stringWidth follows East Asian Width and counts a wide grapheme as two
 // cells and a combining mark as none, the way a terminal lays them out.
@@ -112,11 +113,18 @@ describe("the review walkthrough draws one screen per step", () => {
   });
 });
 
+test("the coffee window of the hero is one closed box of its size", () => {
+  expect(frameProblems(COFFEE_ROWS, width, { fixedWidth: true })).toEqual([]);
+  expect(COFFEE_ROWS).toHaveLength(COFFEE_RECT.h);
+  expect(rowWidth(COFFEE_ROWS[0], width)).toBe(COFFEE_RECT.w);
+});
+
 // Every component that draws with box glyphs, and how its frames are
 // checked. A new mockup fails here until it is added, with its frames
 // exported to a test above or a reason it draws no frame of text.
 const BOX_COMPONENTS: Record<string, string> = {
   "components/docs/review-walkthrough.tsx": "REVIEW_SCREENS, above",
+  "components/home/hero-coffee.tsx": "COFFEE_ROWS, above",
   "components/mdx/terminal-capture.tsx":
     "draws the lines of each TerminalCapture in content/, checked above",
   "components/mdx/shared-borders-toggle.tsx":

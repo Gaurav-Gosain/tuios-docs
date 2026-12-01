@@ -14,6 +14,8 @@ export const site = {
   repository: "https://github.com/Gaurav-Gosain/tuios",
   /** The repository this site is built from: brand and site questions go here. */
   docsRepository: "https://github.com/Gaurav-Gosain/tuios-docs",
+  /** Where a reader can buy Tilly a coffee: the Ko-fi page of the project. */
+  kofi: "https://ko-fi.com/gauravgosain",
   author: {
     name: "Gaurav Gosain",
     url: "https://github.com/Gaurav-Gosain",
