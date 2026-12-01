@@ -81,7 +81,7 @@ export function FooterDock() {
         </span>
         <ul className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
           {items.map((i) => (
-            <li key={i.href} className="hidden md:block">
+            <li key={i.href} className="hidden md:flex">
               <Link
                 href={i.href}
                 aria-current={i === active ? "page" : undefined}
@@ -94,7 +94,7 @@ export function FooterDock() {
               </Link>
             </li>
           ))}
-          <li className="min-w-0">
+          <li className="flex min-w-0">
             <a
               href={site.kofi}
               target="_blank"

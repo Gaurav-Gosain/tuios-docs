@@ -48,7 +48,7 @@ const columns = [
 /** Footer for the landing page, the blog and the release notes. */
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-fd-border border-t">
+    <footer className="mt-auto border-fd-border md:border-t">
       <div className="mx-auto w-full max-w-6xl px-4 pt-4 md:px-6">
         <FooterDock />
       </div>
