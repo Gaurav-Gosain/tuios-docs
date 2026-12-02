@@ -14,7 +14,6 @@ import {
   CatmullRomCurve3,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   Euler,
   Group,
