@@ -23,7 +23,7 @@ export function SupportSection() {
             id="support-title"
             className="mt-1 font-bold text-fd-foreground text-xl md:text-2xl"
           >
-            Tilly runs on coffee
+            Keep tuios free
           </h2>
           <p className="mt-2 text-fd-muted-foreground leading-relaxed">
             tuios is free and built in the open. Ko-fi is how it is funded. One
