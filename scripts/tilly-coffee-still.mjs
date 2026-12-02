@@ -4,7 +4,7 @@
  * coffee-dark.webp. A phone, a touch screen and reduced motion get these
  * instead of the live model (CoffeeTilly in components/tilly-3d/tilly-3d.tsx).
  *
- *   bun scripts/tilly-coffee-still.ts [path to chromium]
+ *   bun scripts/tilly-coffee-still.mjs [path to chromium]
  *
  * It bundles components/tilly-3d/scene.ts for the browser, draws one frame
  * with reduced motion (no wander, no sip, the steam half risen) on a clear
@@ -55,7 +55,7 @@ try {
 </script></body></html>`,
   );
 
-  const files: Record<string, string> = {
+  const files = {
     "/index.html": path.join(dir, "index.html"),
     "/scene.js": path.join(dir, "scene.js"),
     "/tilly.glb": path.join(root, "public/tilly/tilly.glb"),
@@ -72,14 +72,14 @@ try {
     executablePath: exe,
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["light", "dark"]) {
     const page = await browser.newPage({
       viewport: { width: 240, height: 256 },
       deviceScaleFactor: 2,
     });
     await page.goto(`http://localhost:${server.port}/index.html`);
     await page.evaluate(
-      (d) => (window as unknown as { draw(d: boolean): Promise<void> }).draw(d),
+      (d) => window.draw(d),
       theme === "dark",
     );
     const png = await page.locator("#c").screenshot({ omitBackground: true });

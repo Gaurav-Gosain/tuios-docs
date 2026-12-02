@@ -330,7 +330,7 @@ function wantsStill(): boolean {
  * desktop with a pointer it is the 3D Tilly, sipping now and then. On a
  * phone, a touch screen or with reduced motion it stays the still picture,
  * a render of the same model (public/tilly/coffee-*.webp, made by
- * scripts/tilly-coffee-still.ts), and three.js never loads. The whole figure
+ * scripts/tilly-coffee-still.mjs), and three.js never loads. The whole figure
  * is the link to Ko-fi.
  */
 export function CoffeeTilly({
