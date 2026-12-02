@@ -11,9 +11,13 @@
 import {
   BackSide,
   CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   Euler,
+  Group,
   LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
@@ -27,6 +31,8 @@ import {
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
+  TorusGeometry,
+  TubeGeometry,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -58,7 +64,7 @@ const S = 1.9 / 86;
 const VIEW_H = 128 * S;
 const VIEW_CENTER_Y = (117 - 64) * S;
 
-export type TillyVariant = "hero" | "viewer";
+export type TillyVariant = "hero" | "viewer" | "coffee";
 
 export type TillyOptions = {
   canvas: HTMLCanvasElement;
@@ -68,6 +74,12 @@ export type TillyOptions = {
   modelUrl: string;
   reducedMotion: boolean;
   dark: boolean;
+  /**
+   * A mug of coffee in the right hand, with steam, and a sip now and then
+   * (the coffee variant on the home page). The mug is built here from three
+   * meshes, so the model in tilly.glb stays as it is.
+   */
+  mug?: boolean;
   /** Called if the GPU drops the context, so the page can show the drawing. */
   onLost?: () => void;
 };
@@ -90,7 +102,7 @@ export type TillyController = {
 };
 
 type Move = {
-  kind: "hop" | "wave" | "cheer" | "wiggle";
+  kind: "hop" | "wave" | "cheer" | "wiggle" | "sip";
   start: number;
   duration: number;
 };
@@ -266,6 +278,91 @@ export async function createTilly(
   for (const hull of hulls)
     model.getObjectByName(hull.name.replace(/Outline$/, ""))?.add(hull);
 
+  // The mug: it hangs from the right hand's pivot (the shoulder, see
+  // tilly.py), so a sip or a hop carries it along. In the drawing the hand is
+  // at (107, 76) and the mug at (122, 75.5): 24 px right of the pivot.
+  const steam: Mesh[] = [];
+  let mug: Group | null = null;
+  if (opts.mug) {
+    mug = new Group();
+    mug.name = "Mug";
+    const cupMat = new MeshPhysicalMaterial({
+      color: "#f9e2af",
+      roughness: 0.38,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.2,
+    });
+    const bandMat = new MeshPhysicalMaterial({
+      color: "#f5c2e7",
+      roughness: 0.45,
+    });
+    const coffeeMat = new MeshPhysicalMaterial({
+      color: "#6f4a3a",
+      roughness: 0.15,
+      clearcoat: 1,
+    });
+    const r = 10.5 * S;
+    const h = 24 * S;
+    const cup = new Mesh(
+      new CylinderGeometry(r, r * 0.92, h, 40, 1, false),
+      cupMat,
+    );
+    const band = new Mesh(
+      new CylinderGeometry(r * 1.012, r * 0.975, 4.5 * S, 40, 1, true),
+      bandMat,
+    );
+    band.position.y = -1.5 * S;
+    const coffee = new Mesh(new CircleGeometry(r * 0.86, 40), coffeeMat);
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.y = h / 2 - 2.2 * S;
+    // The inside wall above the coffee, so the rim reads as a rim.
+    const inner = new Mesh(
+      new CylinderGeometry(r * 0.88, r * 0.88, 2.4 * S, 40, 1, true),
+      new MeshPhysicalMaterial({
+        color: "#e7cf98",
+        roughness: 0.5,
+        side: BackSide,
+      }),
+    );
+    inner.position.y = h / 2 - 1.1 * S;
+    const handle = new Mesh(
+      new TorusGeometry(5.5 * S, 1.7 * S, 12, 24, Math.PI * 1.25),
+      cupMat,
+    );
+    handle.rotation.z = Math.PI * 0.375;
+    handle.position.x = -r - 1.5 * S;
+    for (const m of [cup, handle]) {
+      const hull = new Mesh(m.geometry, outline);
+      m.add(hull);
+    }
+    mug.add(cup, band, coffee, inner, handle);
+    // Soft steam: three thin wisps that rise and fade.
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 4.5 * S;
+      const curve = new CatmullRomCurve3([
+        new Vector3(x, 0, 0),
+        new Vector3(x - 2 * S, 4 * S, 0),
+        new Vector3(x + 2 * S, 8 * S, 0),
+        new Vector3(x - 1 * S, 12 * S, 0),
+      ]);
+      const wisp = new Mesh(
+        new TubeGeometry(curve, 24, 0.9 * S, 6, false),
+        new MeshBasicMaterial({
+          color: "#cdd6f4",
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      wisp.position.y = h / 2 + 2 * S;
+      steam.push(wisp);
+      mug.add(wisp);
+    }
+    mug.position.set(24 * S, -5.5 * S, 0.16);
+    hands[1].add(mug);
+  }
+  const mugBase = mug?.rotation.z ?? 0;
+
   // Contact shadow on the ground, outside the root so it stays down on a hop.
   const shadowMat = new MeshBasicMaterial({
     map: shadowTexture(),
@@ -286,6 +383,8 @@ export async function createTilly(
     rim.intensity = l.rim;
     fill.intensity = l.fill;
     shadowMat.color.set(dark ? "#000000" : "#4c4f69");
+    for (const w of steam)
+      (w.material as MeshBasicMaterial).color.set(dark ? "#cdd6f4" : "#8c8fa1");
     shadowMat.opacity = l.shadow;
   };
   applyTheme();
@@ -381,6 +480,7 @@ export async function createTilly(
   let lastLift = 0;
   let liftVel = 0;
   let lastFaceKey = "";
+  let nextSip = 2.5;
   // A held pose, for reduced motion: the brand page's still moods.
   let pose: "none" | "wave" | "cheer" = "none";
   const start = (kind: Move["kind"], duration: number, delay = 0) =>
@@ -484,7 +584,14 @@ export async function createTilly(
       }
     }
 
+    // A sip now and then, while nothing else plays.
+    if (mug && !reducedMotion && t > nextSip && moves.length === 0) {
+      start("sip", 2.4);
+      nextSip = t + 9 + Math.random() * 6;
+    }
+
     // Moves.
+    let sip = 0;
     let lift = 0;
     let squash = 1;
     let wave = 0;
@@ -503,6 +610,13 @@ export async function createTilly(
         squash *= h.squash;
         if (m.kind === "cheer")
           arms = Math.max(arms, Math.sin(Math.min(1, u * 1.1) * Math.PI));
+      } else if (m.kind === "sip") {
+        // Up to the screen, a hold while Tilly drinks, and down again.
+        const ease = (x: number) => x * x * (3 - 2 * x);
+        sip = Math.max(
+          sip,
+          u < 0.3 ? ease(u / 0.3) : u > 0.72 ? ease((1 - u) / 0.28) : 1,
+        );
       } else if (m.kind === "wave") {
         wave = Math.max(wave, Math.sin(u * Math.PI));
         const env = Math.min(1, u * 5, (1 - u) * 5);
@@ -581,6 +695,21 @@ export async function createTilly(
       handBase[1].z + 0.06 * Math.max(wave, up),
     );
     if (up > wave) hands[1].rotation.z = 0.3 * up;
+    if (mug) {
+      // The mug rises toward the screen and tips, and Tilly closes its eyes.
+      hands[1].position.x -= 0.42 * sip;
+      hands[1].position.y += 0.34 * sip;
+      hands[1].position.z += 0.32 * sip;
+      mug.rotation.z = mugBase + 0.75 * sip;
+      if (sip > 0.6 && !moodUntil) setTempMood("happy", 0.4);
+      const puff = reducedMotion ? 0.35 : 1 - sip;
+      steam.forEach((w, i) => {
+        const phase = reducedMotion ? 0.5 : (t * 0.45 + i / 3) % 1;
+        w.position.y = 14 * S + phase * 6 * S;
+        (w.material as MeshBasicMaterial).opacity =
+          0.55 * puff * Math.sin(phase * Math.PI);
+      });
+    }
     const sway = reducedMotion ? 0 : 0.04 * Math.sin(t * 2.4);
     if (!wave && !up && !reducedMotion) {
       hands[0].rotation.z = sway;

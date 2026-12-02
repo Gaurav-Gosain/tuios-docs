@@ -87,6 +87,8 @@ function useTilly3D(
   variant: TillyVariant,
   canvasRef: RefObject<HTMLCanvasElement | null>,
   anchorRef: RefObject<HTMLElement | null>,
+  /** False keeps the drawing: no three.js, no model. */
+  live = true,
 ): { status: Status; ctrl: RefObject<TillyController | null> } {
   const [status, setStatus] = useState<Status>("2d");
   const ctrl = useRef<TillyController | null>(null);
@@ -94,7 +96,7 @@ function useTilly3D(
   useEffect(() => {
     const canvas = canvasRef.current;
     const anchor = anchorRef.current;
-    if (!canvas || !anchor) return;
+    if (!canvas || !anchor || !live) return;
     let disposed = false;
     let started = false;
     let visible = false;
@@ -123,6 +125,7 @@ function useTilly3D(
           variant,
           modelUrl: MODEL_URL,
           reducedMotion,
+          mug: variant === "coffee",
           dark: isDark(),
           onLost: fallback,
         });
@@ -135,7 +138,11 @@ function useTilly3D(
         sync();
         if (!reducedMotion) {
           greet = window.setTimeout(
-            () => ctrl.current?.play("wave", false),
+            () =>
+              ctrl.current?.play(
+                variant === "coffee" ? "happy" : "wave",
+                false,
+              ),
             450,
           );
           // A device that cannot hold about 16 frames a second gets the drawing.
@@ -181,7 +188,7 @@ function useTilly3D(
       ctrl.current?.dispose();
       ctrl.current = null;
     };
-  }, [variant, canvasRef, anchorRef]);
+  }, [variant, canvasRef, anchorRef, live]);
 
   return { status, ctrl };
 }
@@ -302,5 +309,85 @@ export function TillyViewer({ className }: { className?: string }) {
         ))}
       </fieldset>
     </div>
+  );
+}
+
+/** A phone, a touch screen or reduced motion: these get the still picture. */
+function wantsStill(): boolean {
+  try {
+    return (
+      matchMedia("(max-width: 767px)").matches ||
+      matchMedia("(pointer: coarse)").matches ||
+      prefersReducedMotion()
+    );
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Tilly with a mug of coffee, for the home page's support section. On a
+ * desktop with a pointer it is the 3D Tilly, sipping now and then. On a
+ * phone, a touch screen or with reduced motion it stays the still picture,
+ * a render of the same model (public/tilly/coffee-*.webp, made by
+ * scripts/tilly-coffee-still.ts), and three.js never loads. The whole figure
+ * is the link to Ko-fi.
+ */
+export function CoffeeTilly({
+  href,
+  className,
+}: {
+  href: string;
+  className?: string;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const anchor = useRef<HTMLAnchorElement>(null);
+  const [live, setLive] = useState(false);
+  useEffect(() => setLive(!wantsStill()), []);
+  const { status, ctrl } = useTilly3D("coffee", canvas, anchor, live);
+  const shown = status === "3d";
+
+  return (
+    <a
+      ref={anchor}
+      href={href}
+      target="_blank"
+      rel="noopener"
+      aria-label="Tilly holds a mug of coffee. Buy Tilly a coffee on Ko-fi."
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") ctrl.current?.setHover(true);
+      }}
+      onPointerLeave={() => ctrl.current?.setHover(false)}
+      className={`relative block shrink-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-fd-primary ${className ?? ""}`}
+    >
+      <span
+        className={`absolute inset-0 transition-opacity duration-500 ${shown ? "opacity-0" : ""}`}
+      >
+        {/* The still: 140 by 128 like the drawing with the mug, so Tilly's
+            body fills the 120 by 128 box and the mug hangs past its edge. */}
+        {/* biome-ignore lint/performance/noImgElement: a static SVG in a static export */}
+        <img
+          src="/tilly/coffee-light.webp"
+          alt=""
+          width={280}
+          height={256}
+          className="block h-full w-[116.67%] max-w-none dark:hidden"
+        />
+        {/* biome-ignore lint/performance/noImgElement: a static SVG in a static export */}
+        <img
+          src="/tilly/coffee-dark.webp"
+          alt=""
+          width={280}
+          height={256}
+          className="hidden h-full w-[116.67%] max-w-none dark:block"
+        />
+      </span>
+      <canvas
+        ref={canvas}
+        aria-hidden
+        className={`pointer-events-none absolute transition-opacity duration-500 ${shown ? "opacity-100" : "opacity-0"}`}
+        style={{ left: "-45%", top: "-30%", width: "210%", height: "145%" }}
+      />
+    </a>
   );
 }

@@ -18,6 +18,7 @@ import { Wordmark } from "@/components/brand";
 import { CompanyStrip } from "@/components/home/company-strip";
 import { ExplodedHero } from "@/components/home/exploded-hero";
 import { InstallTabs } from "@/components/home/install-tabs";
+import { SupportSection } from "@/components/home/support-section";
 import { JsonLd, personLd } from "@/components/json-ld";
 import { HeroTilly } from "@/components/tilly-3d/tilly-3d";
 import { installMethods } from "@/lib/install-methods";
@@ -157,6 +158,8 @@ export default function HomePage() {
         </div>
 
         <CompanyStrip />
+
+        <SupportSection />
 
         <ExplodedHero />
       </section>
