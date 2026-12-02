@@ -14,7 +14,11 @@ export function baseOptions(): BaseLayoutProps {
       ),
       // On a narrow screen the nav links fold into the menu, so Support
       // stays in view here, beside the logo.
-      children: <SupportLink className="ms-auto me-1 lg:hidden" compact />,
+      children: (
+        <span className="flex flex-1 justify-end pe-1 sm:flex-none sm:ps-3 lg:hidden">
+          <SupportLink compact />
+        </span>
+      ),
     },
     themeSwitch: { component: <ThemeSwitch /> },
     githubUrl: "https://github.com/Gaurav-Gosain/tuios",
