@@ -78,10 +78,7 @@ try {
       deviceScaleFactor: 2,
     });
     await page.goto(`http://localhost:${server.port}/index.html`);
-    await page.evaluate(
-      (d) => window.draw(d),
-      theme === "dark",
-    );
+    await page.evaluate((d) => window.draw(d), theme === "dark");
     const png = await page.locator("#c").screenshot({ omitBackground: true });
     const out = path.join(root, `public/tilly/coffee-${theme}.webp`);
     await sharp(png).webp({ quality: 88, alphaQuality: 90 }).toFile(out);
