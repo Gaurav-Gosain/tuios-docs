@@ -363,34 +363,33 @@ export function CoffeeTilly({
       <span
         className={`absolute inset-0 transition-opacity duration-500 ${shown ? "opacity-0" : ""}`}
       >
-        {/* The still: 140 by 128 like the drawing with the mug, so Tilly's
-            body fills the 120 by 128 box and the mug hangs past its edge. */}
+        {/* The still: a render of the model in the 120 by 128 box. */}
         {/* biome-ignore lint/performance/noImgElement: a static SVG in a static export */}
         <img
           src="/tilly/coffee-light.webp"
           alt=""
-          width={280}
+          width={240}
           height={256}
           loading="lazy"
           decoding="async"
-          className="block h-full w-[116.67%] max-w-none dark:hidden"
+          className="block size-full dark:hidden"
         />
         {/* biome-ignore lint/performance/noImgElement: a static SVG in a static export */}
         <img
           src="/tilly/coffee-dark.webp"
           alt=""
-          width={280}
+          width={240}
           height={256}
           loading="lazy"
           decoding="async"
-          className="hidden h-full w-[116.67%] max-w-none dark:block"
+          className="hidden size-full dark:block"
         />
       </span>
       <canvas
         ref={canvas}
         aria-hidden
         className={`pointer-events-none absolute transition-opacity duration-500 ${shown ? "opacity-100" : "opacity-0"}`}
-        style={{ left: "-45%", top: "-30%", width: "210%", height: "145%" }}
+        style={{ left: "-45%", top: "-30%", width: "190%", height: "145%" }}
       />
     </a>
   );

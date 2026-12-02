@@ -18,6 +18,7 @@ import {
   DirectionalLight,
   Euler,
   Group,
+  LatheGeometry,
   LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
@@ -33,6 +34,7 @@ import {
   SRGBColorSpace,
   TorusGeometry,
   TubeGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -278,75 +280,91 @@ export async function createTilly(
   for (const hull of hulls)
     model.getObjectByName(hull.name.replace(/Outline$/, ""))?.add(hull);
 
-  // The mug: it hangs from the right hand's pivot (the shoulder, see
-  // tilly.py), so a sip or a hop carries it along. In the drawing the hand is
-  // at (107, 76) and the mug at (122, 75.5): 24 px right of the pivot.
+  // The mug: held in front of the body at chest height, gripped by the right
+  // hand with the handle facing out. It is a child of Body, so it bobs and
+  // tilts with Tilly. Sizes are in drawing pixels (S): the cup is about a
+  // third of the screen's 52 px height. Body's origin is the drawing's
+  // (60, 108), and the screen's front is about 0.71 in front of it.
   const steam: Mesh[] = [];
   let mug: Group | null = null;
+  const CUP_H = 18 * S;
+  const CUP_RT = 7.2 * S;
+  const CUP_RB = 6.2 * S;
+  const mugRest = new Vector3(5 * S, 11 * S, 0.93);
+  // Tipped a little toward the reader at rest, so the coffee shows.
+  const MUG_TIP = 0.24;
+  const gripRest = new Vector3();
   if (opts.mug) {
     mug = new Group();
     mug.name = "Mug";
-    const cupMat = new MeshPhysicalMaterial({
-      color: "#f9e2af",
-      roughness: 0.38,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.2,
+    const glaze = new MeshPhysicalMaterial({
+      color: "#e2683f",
+      roughness: 0.32,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.18,
     });
-    const bandMat = new MeshPhysicalMaterial({
-      color: "#f5c2e7",
-      roughness: 0.45,
+    const inside = new MeshPhysicalMaterial({
+      color: "#f5e0dc",
+      roughness: 0.4,
+      side: BackSide,
     });
-    const coffeeMat = new MeshPhysicalMaterial({
-      color: "#6f4a3a",
-      roughness: 0.15,
-      clearcoat: 1,
-    });
-    const r = 10.5 * S;
-    const h = 24 * S;
-    const cup = new Mesh(
-      new CylinderGeometry(r, r * 0.92, h, 40, 1, false),
-      cupMat,
+    // A tapered cup with a thick wall and a rounded rim, turned on a lathe.
+    const wall = 1.3 * S;
+    const h = CUP_H / 2;
+    const outer = [
+      new Vector2(0, -h),
+      new Vector2(CUP_RB - 0.8 * S, -h),
+      new Vector2(CUP_RB, -h + 0.8 * S),
+      new Vector2(CUP_RT, h - 0.6 * S),
+      new Vector2(CUP_RT - 0.15 * S, h),
+      new Vector2(CUP_RT - wall / 2, h + 0.35 * S),
+      new Vector2(CUP_RT - wall + 0.15 * S, h),
+    ];
+    const cup = new Mesh(new LatheGeometry(outer, 48), glaze);
+    const innerWall = new Mesh(
+      new LatheGeometry(
+        [
+          new Vector2(CUP_RT - wall, h),
+          new Vector2(CUP_RB - wall, -h + 2 * S),
+          new Vector2(0, -h + 2 * S),
+        ],
+        48,
+      ),
+      inside,
     );
-    const band = new Mesh(
-      new CylinderGeometry(r * 1.012, r * 0.975, 4.5 * S, 40, 1, true),
-      bandMat,
-    );
-    band.position.y = -1.5 * S;
-    const coffee = new Mesh(new CircleGeometry(r * 0.86, 40), coffeeMat);
-    coffee.rotation.x = -Math.PI / 2;
-    coffee.position.y = h / 2 - 2.2 * S;
-    // The inside wall above the coffee, so the rim reads as a rim.
-    const inner = new Mesh(
-      new CylinderGeometry(r * 0.88, r * 0.88, 2.4 * S, 40, 1, true),
+    const coffee = new Mesh(
+      new CircleGeometry(CUP_RT - wall - 0.1 * S, 48),
       new MeshPhysicalMaterial({
-        color: "#e7cf98",
-        roughness: 0.5,
-        side: BackSide,
+        color: "#3b2418",
+        roughness: 0.12,
+        clearcoat: 1,
       }),
     );
-    inner.position.y = h / 2 - 1.1 * S;
-    const handle = new Mesh(
-      new TorusGeometry(5.5 * S, 1.7 * S, 12, 24, Math.PI * 1.25),
-      cupMat,
-    );
-    handle.rotation.z = Math.PI * 0.375;
-    handle.position.x = -r - 1.5 * S;
-    for (const m of [cup, handle]) {
-      const hull = new Mesh(m.geometry, outline);
-      m.add(hull);
-    }
-    mug.add(cup, band, coffee, inner, handle);
-    // Soft steam: three thin wisps that rise and fade.
-    for (let i = 0; i < 3; i++) {
-      const x = (i - 1) * 4.5 * S;
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.y = h - 2.6 * S;
+    // A C handle on the right, its ends set into the wall.
+    const R = 4.6 * S;
+    const arc = Math.PI * 1.3;
+    const handle = new Mesh(new TorusGeometry(R, 1.25 * S, 14, 32, arc), glaze);
+    handle.rotation.z = -arc / 2;
+    handle.position.set(CUP_RT + 0.2 * R, 0.6 * S, 0);
+    for (const m of [cup, handle]) m.add(new Mesh(m.geometry, outline));
+    mug.add(cup, innerWall, coffee, handle);
+    // Soft steam: three thin wisps, spread out, that rise and fade.
+    const wisps: [number, number, number][] = [
+      [-2.6, 0.04, 0],
+      [0.4, -0.03, 0.33],
+      [2.8, 0.02, 0.66],
+    ];
+    for (const [x, z, phase] of wisps) {
       const curve = new CatmullRomCurve3([
-        new Vector3(x, 0, 0),
-        new Vector3(x - 2 * S, 4 * S, 0),
-        new Vector3(x + 2 * S, 8 * S, 0),
-        new Vector3(x - 1 * S, 12 * S, 0),
+        new Vector3(0, 0, 0),
+        new Vector3(-1.4 * S, 3.5 * S, 0),
+        new Vector3(1.2 * S, 7 * S, 0),
+        new Vector3(-0.6 * S, 10.5 * S, 0),
       ]);
       const wisp = new Mesh(
-        new TubeGeometry(curve, 24, 0.9 * S, 6, false),
+        new TubeGeometry(curve, 32, 0.75 * S, 8, false),
         new MeshBasicMaterial({
           color: "#cdd6f4",
           transparent: true,
@@ -354,14 +372,21 @@ export async function createTilly(
           depthWrite: false,
         }),
       );
-      wisp.position.y = h / 2 + 2 * S;
+      wisp.position.set(x * S, h, z);
+      wisp.userData.phase = phase;
       steam.push(wisp);
       mug.add(wisp);
     }
-    mug.position.set(24 * S, -5.5 * S, 0.16);
-    hands[1].add(mug);
+    mug.position.copy(mugRest);
+    body.add(mug);
+    // The right hand's pivot, set so the hand closes on the handle.
+    gripRest.set(
+      mugRest.x + CUP_RT + 2 * R - 9 * S,
+      mugRest.y + 4.5 * S,
+      mugRest.z - 0.07,
+    );
+    handBase[1].copy(gripRest);
   }
-  const mugBase = mug?.rotation.z ?? 0;
 
   // Contact shadow on the ground, outside the root so it stays down on a hop.
   const shadowMat = new MeshBasicMaterial({
@@ -586,8 +611,8 @@ export async function createTilly(
 
     // A sip now and then, while nothing else plays.
     if (mug && !reducedMotion && t > nextSip && moves.length === 0) {
-      start("sip", 2.4);
-      nextSip = t + 9 + Math.random() * 6;
+      start("sip", 2.5);
+      nextSip = t + 10 + Math.random() * 5;
     }
 
     // Moves.
@@ -611,11 +636,12 @@ export async function createTilly(
         if (m.kind === "cheer")
           arms = Math.max(arms, Math.sin(Math.min(1, u * 1.1) * Math.PI));
       } else if (m.kind === "sip") {
-        // Up to the screen, a hold while Tilly drinks, and down again.
-        const ease = (x: number) => x * x * (3 - 2 * x);
+        // Up to the mouth, a short pause while Tilly drinks, and down.
+        const ease = (x: number) =>
+          x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
         sip = Math.max(
           sip,
-          u < 0.3 ? ease(u / 0.3) : u > 0.72 ? ease((1 - u) / 0.28) : 1,
+          u < 0.36 ? ease(u / 0.36) : u > 0.64 ? ease((1 - u) / 0.36) : 1,
         );
       } else if (m.kind === "wave") {
         wave = Math.max(wave, Math.sin(u * Math.PI));
@@ -696,19 +722,30 @@ export async function createTilly(
     );
     if (up > wave) hands[1].rotation.z = 0.3 * up;
     if (mug) {
-      // The mug rises toward the screen and tips, and Tilly closes its eyes.
-      hands[1].position.x -= 0.42 * sip;
-      hands[1].position.y += 0.34 * sip;
-      hands[1].position.z += 0.32 * sip;
-      mug.rotation.z = mugBase + 0.75 * sip;
-      if (sip > 0.6 && !moodUntil) setTempMood("happy", 0.4);
-      const puff = reducedMotion ? 0.35 : 1 - sip;
-      steam.forEach((w, i) => {
-        const phase = reducedMotion ? 0.5 : (t * 0.45 + i / 3) % 1;
-        w.position.y = 14 * S + phase * 6 * S;
+      // The sip: the mug rises to the mouth (the prompt line) and tips
+      // toward it, the head leans back a little, and the eyes close to ^ ^.
+      // The mug comes forward as it rises, so its rim stays off the screen.
+      const lift = new Vector3(0, 13 * S * sip, 0.08 * sip);
+      mug.position.copy(mugRest).add(lift);
+      mug.rotation.x = MUG_TIP - 0.66 * sip;
+      hands[1].position.copy(gripRest).add(lift);
+      hands[1].position.y -= 1.5 * S * sip;
+      hands[1].rotation.set(-0.3 * sip, 0, 0);
+      body.rotation.x -= 0.1 * sip;
+      if (sip > 0.15) {
+        mood = "happy";
+        moodUntil = t + 0.05;
+      }
+      const puff = reducedMotion ? 0.7 : 1 - 0.8 * sip;
+      for (const w of steam) {
+        const phase = reducedMotion
+          ? w.userData.phase
+          : (t * 0.32 + w.userData.phase) % 1;
+        w.position.y = CUP_H / 2 + 0.5 * S + phase * 5 * S;
+        w.rotation.y = phase * 0.6;
         (w.material as MeshBasicMaterial).opacity =
-          0.55 * puff * Math.sin(phase * Math.PI);
-      });
+          0.38 * puff * Math.sin(phase * Math.PI);
+      }
     }
     const sway = reducedMotion ? 0 : 0.04 * Math.sin(t * 2.4);
     if (!wave && !up && !reducedMotion) {

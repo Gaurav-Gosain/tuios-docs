@@ -33,9 +33,9 @@ try {
   await writeFile(
     path.join(dir, "index.html"),
     `<!doctype html><html><body style="margin:0;background:transparent">
-<div style="position:relative;width:280px;height:256px">
+<div style="position:relative;width:240px;height:256px">
   <div id="anchor" style="position:absolute;left:0;top:0;width:240px;height:256px"></div>
-  <canvas id="c" style="position:absolute;left:0;top:0;width:280px;height:256px"></canvas>
+  <canvas id="c" style="position:absolute;left:0;top:0;width:240px;height:256px"></canvas>
 </div>
 <script type="module">
   import { createTilly } from "./scene.js";
@@ -74,7 +74,7 @@ try {
   });
   for (const theme of ["light", "dark"] as const) {
     const page = await browser.newPage({
-      viewport: { width: 280, height: 256 },
+      viewport: { width: 240, height: 256 },
       deviceScaleFactor: 2,
     });
     await page.goto(`http://localhost:${server.port}/index.html`);
