@@ -371,6 +371,8 @@ export function CoffeeTilly({
           alt=""
           width={280}
           height={256}
+          loading="lazy"
+          decoding="async"
           className="block h-full w-[116.67%] max-w-none dark:hidden"
         />
         {/* biome-ignore lint/performance/noImgElement: a static SVG in a static export */}
@@ -379,6 +381,8 @@ export function CoffeeTilly({
           alt=""
           width={280}
           height={256}
+          loading="lazy"
+          decoding="async"
           className="hidden h-full w-[116.67%] max-w-none dark:block"
         />
       </span>
