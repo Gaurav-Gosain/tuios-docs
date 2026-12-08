@@ -184,7 +184,12 @@ function forReaders(mdast: MdastRoot, pageUrl: string): MdastRoot {
       parent.children.splice(index, 1);
       return [SKIP, index];
     }
-    if (node.type === "link" || node.type === "image") {
+    // A link that is not a URL, such as http://host:port in the text of
+    // an option, stays as written.
+    if (
+      (node.type === "link" || node.type === "image") &&
+      URL.canParse(node.url, pageUrl)
+    ) {
       node.url = new URL(node.url, pageUrl).toString();
     }
   });
