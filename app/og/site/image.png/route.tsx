@@ -7,7 +7,8 @@ export function GET() {
   return ogImage({
     kind: "Terminal UI Operating System",
     title: "A terminal window manager that knows what your agents are doing.",
+    // Two lines at the card's size: a longer text ends in an ellipsis.
     description:
-      "Panes, tiling and nine workspaces inside the terminal you already use, with sessions that keep running when you detach.",
+      "Tiling panes in the terminal you already use, and sessions that keep running when you detach.",
   });
 }
