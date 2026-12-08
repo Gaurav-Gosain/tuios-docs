@@ -97,7 +97,11 @@ export type TillyController = {
   setDark(dark: boolean): void;
   /** Rendering runs only while this is true: on screen and the tab shown. */
   setActive(active: boolean): void;
-  /** Average milliseconds per frame over the first frames, or 0 before. */
+  /**
+   * Average milliseconds between frames after the first few, 0 before there
+   * are enough frames, or Infinity when the loop ran two seconds and drew
+   * fewer than ten.
+   */
   frameCost(): number;
   dispose(): void;
 };
@@ -778,7 +782,13 @@ export async function createTilly(
   let lastFrame = 0;
   const coarse = matchMedia("(pointer: coarse)").matches;
   const minFrame = 1000 / (coarse ? 30 : 60) - 1;
+  // The gaps between drawn frames, in ms. A device that cannot keep up shows
+  // it here: under a slow CPU or a software GL, each gap is long.
   const costs: number[] = [];
+  // How long the loop has run, so a loop that drew almost nothing in that
+  // time reads as slow rather than as "not measured yet".
+  let activeMs = 0;
+  let activeSince = 0;
 
   function renderOnce() {
     if (reducedMotion || !active) {
@@ -790,14 +800,14 @@ export async function createTilly(
   const tick = (ms: number) => {
     raf = requestAnimationFrame(tick);
     if (ms - lastFrame < minFrame) return;
-    const dt = Math.min(0.1, lastFrame ? (ms - lastFrame) / 1000 : 1 / 60);
+    const gap = lastFrame ? ms - lastFrame : 0;
+    const dt = Math.min(0.1, gap ? gap / 1000 : 1 / 60);
     lastFrame = ms;
     clock.t += dt;
     orbit?.update();
     update(dt);
     renderer.render(scene, camera);
-    // The time between frames: a device that cannot keep up shows it here.
-    if (costs.length < 90) costs.push(dt * 1000);
+    if (gap && costs.length < 90) costs.push(gap);
   };
 
   // Compile shaders off the main thread where the browser can, then draw.
@@ -878,14 +888,19 @@ export async function createTilly(
       }
       if (a) {
         lastFrame = 0;
+        activeSince = performance.now();
         raf = requestAnimationFrame(tick);
       } else {
+        activeMs += performance.now() - activeSince;
         cancelAnimationFrame(raf);
       }
     },
     frameCost() {
-      if (costs.length < 45) return 0;
-      const tail = costs.slice(15);
+      const ran = activeMs + (active ? performance.now() - activeSince : 0);
+      // Fewer than ten frames in two seconds is under five a second.
+      if (costs.length < 10) return ran >= 2000 ? Number.POSITIVE_INFINITY : 0;
+      // The first frames compile shaders and upload textures: skip them.
+      const tail = costs.slice(5);
       return tail.reduce((a, b) => a + b, 0) / tail.length;
     },
     dispose() {

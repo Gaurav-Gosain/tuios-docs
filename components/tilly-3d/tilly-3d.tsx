@@ -30,7 +30,7 @@ function deviceHints(): DeviceHints {
     const gl = probe.getContext("webgl2", {
       failIfMajorPerformanceCaveat: true,
     });
-    webgl = gl !== null;
+    webgl = gl !== null && !softwareRenderer(gl);
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     webgl = false;
@@ -45,6 +45,17 @@ function deviceHints(): DeviceHints {
     memoryGB: nav.deviceMemory,
     saveData: nav.connection?.saveData,
   };
+}
+
+// A WebGL that runs on the CPU, such as SwiftShader or llvmpipe. Some browsers
+// give one even with failIfMajorPerformanceCaveat, and the first 3D frames
+// then block the page for seconds.
+function softwareRenderer(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(
+    gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "",
+  );
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 const isDark = () => document.documentElement.classList.contains("dark");
@@ -146,10 +157,14 @@ function useTilly3D(
             450,
           );
           // A device that cannot hold about 16 frames a second gets the drawing.
-          weakCheck = window.setTimeout(() => {
+          // Check twice a second for five seconds, so a slow device stops
+          // drawing early instead of blocking the page for seconds.
+          let checks = 0;
+          weakCheck = window.setInterval(() => {
             const cost = ctrl.current?.frameCost() ?? 0;
             if (cost > 60) fallback();
-          }, 3500);
+            if (cost > 60 || ++checks >= 10) window.clearInterval(weakCheck);
+          }, 500);
         }
       } catch {
         fallback();
@@ -180,7 +195,7 @@ function useTilly3D(
     return () => {
       disposed = true;
       cancelWait?.();
-      window.clearTimeout(weakCheck);
+      window.clearInterval(weakCheck);
       window.clearTimeout(greet);
       io.disconnect();
       themes.disconnect();
