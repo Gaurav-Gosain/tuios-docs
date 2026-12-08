@@ -6,9 +6,9 @@ icon: Braces
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
 
 ## `file-commit` <Since verb="file-commit" /> [#file-commit]
 
@@ -84,15 +84,17 @@ List a folder on this machine a page at a time, folders first, then names in nat
 | `limit`  | int    |          | `500`   | Entries in the page, at most 5000.    |
 | `hidden` | bool   |          | `true`  | Include names that start with a dot.  |
 
-| Result field | Type      | Description                                                       |
-| ------------ | --------- | ----------------------------------------------------------------- |
-| `dir`        | string    | The folder, made absolute.                                        |
-| `entries`    | \[]object | One info object per entry, as file-stat's info.                   |
-| `total`      | int       | Entries in the folder.                                            |
-| `next`       | int       | The offset of the next page. Absent on the last page.             |
-| `parent`     | string    | The folder above. Absent at the root.                             |
-| `home`       | string    | This machine's home folder.                                       |
-| `capped`     | bool      | The folder holds more than 50000 names, and only those were read. |
+| Result field | Type      | Description                                                                                                                                                                     |
+| ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dir`        | string    | The folder, made absolute.                                                                                                                                                      |
+| `entries`    | \[]object | One info object per entry, as file-stat's info.                                                                                                                                 |
+| `total`      | int       | Entries in the folder.                                                                                                                                                          |
+| `next`       | int       | The offset of the next page. Absent on the last page.                                                                                                                           |
+| `parent`     | string    | The folder above. Absent at the root.                                                                                                                                           |
+| `home`       | string    | This machine's home folder.                                                                                                                                                     |
+| `capped`     | bool      | The folder holds more than 50000 names, and only those were read.                                                                                                               |
+| `access`     | object    | Over a link only: what the linked machine may do in the folder. files says the link allows files, write that the machine may write here, and roots the folders it may write in. |
+| `denied`     | int       | Over a link only: how many names the read deny list leaves out.                                                                                                                 |
 
 ```json
 {"id":1,"verb":"file-list","params":{"dir":"~/src","limit":200}}
@@ -177,25 +179,65 @@ Move or rename a path on this machine. It does not replace a path that is there 
 
 ## `file-stat` <Since verb="file-stat" /> [#file-stat]
 
-Describe one path on this machine. With part, describe the part file a copy to the path is writing.
+Describe one path on this machine. With part, describe the part file a copy to the path is writing. With names, describe up to 256 names in the folder path.
 
-| Param         | Type   | Required | Default | Description                                                                                                                                     |
-| ------------- | ------ | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`        | string | yes      |         | The path. An absolute path, or one that starts with \~.                                                                                         |
-| `part`        | bool   |          |         | Describe the part file of a copy to this path instead.                                                                                          |
-| `part_id`     | string |          |         | The copy's part id, up to 32 hex digits: the part is .NAME.tuios-part-ID, so two copies to one path write two parts. Omit for .NAME.tuios-part. |
-| `relation_to` | string |          |         | Another path on this machine. The reply says how path stands to it, with links followed.                                                        |
+| Param         | Type      | Required | Default | Description                                                                                                                                     |
+| ------------- | --------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`        | string    | yes      |         | The path. An absolute path, or one that starts with \~.                                                                                         |
+| `part`        | bool      |          |         | Describe the part file of a copy to this path instead.                                                                                          |
+| `part_id`     | string    |          |         | The copy's part id, up to 32 hex digits: the part is .NAME.tuios-part-ID, so two copies to one path write two parts. Omit for .NAME.tuios-part. |
+| `relation_to` | string    |          |         | Another path on this machine. The reply says how path stands to it, with links followed.                                                        |
+| `names`       | \[]string |          |         | Names in the folder path, at most 256. The reply has infos for them in place of exists, size and info.                                          |
 
-| Result field | Type   | Description                                                                                                                                                             |
-| ------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`       | string | The path, made absolute.                                                                                                                                                |
-| `exists`     | bool   | False when nothing is there.                                                                                                                                            |
-| `size`       | int    | The size in bytes. 0 for a part that is not there.                                                                                                                      |
-| `info`       | object | name, path, kind (file, dir, symlink, other), link\_kind and link for a link, size, mtime (Unix ms), mode (drwxr-xr-x), perm (the permission bits as a number), hidden. |
-| `relation`   | string | With relation\_to: same when the two paths are one file, inside when path is in the folder relation\_to, apart otherwise.                                               |
+| Result field | Type      | Description                                                                                                                                                             |
+| ------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`       | string    | The path, made absolute.                                                                                                                                                |
+| `exists`     | bool      | False when nothing is there.                                                                                                                                            |
+| `size`       | int       | The size in bytes. 0 for a part that is not there.                                                                                                                      |
+| `info`       | object    | name, path, kind (file, dir, symlink, other), link\_kind and link for a link, size, mtime (Unix ms), mode (drwxr-xr-x), perm (the permission bits as a number), hidden. |
+| `relation`   | string    | With relation\_to: same when the two paths are one file, inside when path is in the folder relation\_to, apart otherwise.                                               |
+| `infos`      | \[]object | With names: an info for each name that is there and that you may read, in the order of names.                                                                           |
 
 ```json
 {"id":1,"verb":"file-stat","params":{"path":"~/notes.md"}}
+```
+
+```json
+{"id":2,"verb":"file-stat","params":{"path":"~/proj","names":["main.go","docs"]}}
+```
+
+## `file-trash` [#file-trash]
+
+Move paths to the trash of this machine. A linked machine may trash only paths it may write. A path that fails does not stop the rest.
+
+| Param   | Type      | Required | Default | Description |
+| ------- | --------- | -------- | ------- | ----------- |
+| `paths` | \[]string | yes      |         | The paths.  |
+
+| Result field | Type      | Description                                                                                                           |
+| ------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `trashed`    | \[]object | One object per path the trash took: from, the path it was at; file, the path in the trash; info, the trash info file. |
+| `error`      | string    | Why a path was left, when one was.                                                                                    |
+
+```json
+{"id":1,"verb":"file-trash","params":{"paths":["~/out/old.log"]}}
+```
+
+## `file-untrash` [#file-untrash]
+
+Put a file the trash took back where it was. The trash must have taken it from to, and to must be free.
+
+| Param  | Type   | Required | Default | Description                                       |
+| ------ | ------ | -------- | ------- | ------------------------------------------------- |
+| `file` | string | yes      |         | The path in the trash, as file-trash answered it. |
+| `to`   | string | yes      |         | The path it came from.                            |
+
+| Result field | Type   | Description            |
+| ------------ | ------ | ---------------------- |
+| `path`       | string | The path it is at now. |
+
+```json
+{"id":1,"verb":"file-untrash","params":{"file":"~/.local/share/Trash/files/old.log","to":"~/out/old.log"}}
 ```
 
 ## `file-walk` <Since verb="file-walk" /> [#file-walk]

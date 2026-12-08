@@ -6,9 +6,9 @@ icon: Settings
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
+This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
 
 ## Sidebar file editor [#sidebar-file-editor]
 
@@ -19,6 +19,24 @@ editor command used by `Shift+Enter` on a text file. For example:
 [appearance.sidebar]
 editor = "micro"
 ```
+
+To open a file at a line, put `{file}` and `{line}` in the command. tuios puts
+the path of the file and the line number there, and adds no other argument:
+
+```toml
+[appearance.sidebar]
+editor = "code -g {file}:{line}"
+```
+
+- When tuios knows no line, `{line}` is 1.
+- A command with `{line}` and no `{file}` gets the file as its last argument.
+- A command with no placeholder gets the line only if tuios knows the editor:
+  vi, vim, nvim, nano, emacs and kak get `+LINE`, and helix gets `FILE:LINE`.
+  Any other editor gets the file alone.
+- tuios splits the command into words as a shell does, but it runs no shell.
+
+The same command opens a file from review (`o`), from quick look (`e`), from
+the rail and from the scrollback editor.
 
 Other terminal editors and arguments work too, such as `nano` or `vim -f`.
 Quote a path or an argument that contains spaces. tuios splits the command into
@@ -170,7 +188,7 @@ it, if its directory exists.
 apply the files as they are now. Use it when a save does not reach a client,
 for example when you make an included file in a new directory. It also loads
 the daemon's `[hooks]` table, so a hook change needs no restart. See
-[HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/HOOKS.md).
+[HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/HOOKS.md).
 
 ### Where tuios writes a change [#where-tuios-writes-a-change]
 
@@ -182,7 +200,7 @@ of that file. Each change goes to one file:
 
 - A key that a file sets goes to the last file that sets it. The look file,
   `config.d/look.toml`, is not a target: a change to a key that it sets goes
-  to config.toml. See [Looks](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/THEMES.md#looks).
+  to config.toml. See [Looks](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/THEMES.md#looks).
 - A new entry in a table of entries, such as a new `[hosts.NAME]`, goes to the
   last writable file that has entries in that table.
 - Any other new key goes to config.toml.
@@ -245,6 +263,48 @@ This option is in the [option reference](/docs/option-reference): [`keybindings.
 
 See [Lock mode](/docs/keybindings#lock-mode).
 
+## Profile [#profile]
+
+`profile` is a set of defaults. It goes at the top of the file, before the first table.
+
+```toml
+profile = "simple"   # simple or keyboard (default)
+```
+
+`keyboard` is the default. It changes nothing.
+
+`simple` is for a person who is new to terminals:
+
+- Every key goes to the pane. Window mode is off (`[keybindings] window_mode = false`).
+- The dock is at the bottom. It shows the tabs on the left and a row of buttons on the right: Menu, New, Split, Close, Help and Settings.
+- The Menu button opens the short menu. A right-click on a pane opens the pane menu.
+- The pane under the mouse pointer gets the focus (`[appearance] focus_follows_mouse = true`).
+- The window controls are a pill on the right of the title bar.
+- The UI calls a workspace a "tab".
+
+The leader key, the which-key panel, the command palette and every action still work. A key that you set in the file wins over the profile. The profile does not write to the file.
+
+To change the profile, open Settings, go to Behavior and turn Simple controls on or off. The command palette has Use simple controls and Use keyboard controls. Each one writes the `profile` line and applies at once.
+
+On the first start, when tuios writes a new config.toml, the welcome screen asks how you want to use tuios. Press 1, 2 or 3, or click a choice:
+
+- Simple writes `profile = "simple"`.
+- Keyboard writes nothing. This is today's tuios.
+- tmux keys writes `[keybindings] preset = "tmux"` and `window_mode = false`. When tuios finds a tmux.conf, this choice is first and uses its prefix.
+
+Esc keeps the keyboard and writes nothing. An existing install does not see the question.
+
+## Window mode off [#window-mode-off]
+
+```toml
+[keybindings]
+window_mode = false
+```
+
+This option is in the [option reference](/docs/option-reference): [`keybindings.window_mode`](/docs/option-reference#keybindings.window_mode).
+
+See [Window mode off](/docs/keybindings/window-mode-off#window-mode-off).
+
 ## Nest mode [#nest-mode]
 
 ```toml
@@ -274,10 +334,13 @@ look (see [Paths in a pane or the agents view](/docs/keybindings/panes-panels-an
 links = "all"          # off, marked (OSC 8 only), all
 link_click = "both"    # both, ctrl, shift, off
 link_hover = "safe"    # safe, always
+link_label = "on"      # on, off
 link_opener = ""       # for example "firefox --new-tab" or "open -a Safari %s"
 ```
 
-These options are in the [option reference](/docs/option-reference): [`appearance.links`](/docs/option-reference#appearance.links), [`appearance.link_click`](/docs/option-reference#appearance.link_click), [`appearance.link_hover`](/docs/option-reference#appearance.link_hover), [`appearance.link_opener`](/docs/option-reference#appearance.link_opener).
+These options are in the [option reference](/docs/option-reference): [`appearance.links`](/docs/option-reference#appearance.links), [`appearance.link_click`](/docs/option-reference#appearance.link_click), [`appearance.link_hover`](/docs/option-reference#appearance.link_hover), [`appearance.link_label`](/docs/option-reference#appearance.link_label), [`appearance.link_opener`](/docs/option-reference#appearance.link_opener).
+
+A hover over a link underlines it and shows a label under the pointer. The label shows the address and the click that opens it. Set `link_label = "off"` to hide the label. The underline and the click still work.
 
 The system opener is `open` on macOS, `rundll32` on Windows, `wslview` under
 WSL, and `xdg-open` on other systems. tuios runs no shell. It gives the URL to
@@ -377,6 +440,10 @@ a program reads the mouse. That is why `Ctrl+click` is the main click.
 | Windows Terminal | No. `Shift` bypasses mouse mode.           | Yes                               | Yes, with `Ctrl+click` when it gets the click         |
 | xterm            | No. `Shift` bypasses mouse reporting.      | Yes                               | No                                                    |
 
+kitty also keeps `Ctrl+Shift+click`, which tuios uses for multifocus. See
+[Multifocus](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/LAYOUT_MODES.md#multifocus) for the two `kitty.conf` lines that
+give it to tuios.
+
 `Cmd` is not part of the mouse protocol, so tuios never sees `Cmd+click`. On
 macOS, `Cmd+click` opens a link through the terminal, from the OSC 8 that
 tuios writes. In Ghostty, a program can ask for `Shift+click` with
@@ -445,7 +512,7 @@ In the scrolling layout, up and down wrap inside the column. Left and right
 move along the strip and do not wrap. With tiling off, focus does not wrap.
 The tmux shim always wraps, as tmux does, and does not read this option.
 
-`persist_scrollback` in `[daemon]` (default `true`) saves each pane's history with its session. After a daemon restart or a reboot, the restored pane shows that history above a dim divider, and the new shell starts under it. `persist_scrollback_lines` (default 1000) and `persist_scrollback_kb` (default 2048) set the most lines and the most KiB one pane saves. The files hold what your panes printed, secrets included. Set `persist_scrollback = false` to stop this. The next time the daemon starts, it deletes the history it saved before. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#pane-history).
+`persist_scrollback` in `[daemon]` (default `true`) saves each pane's history with its session. After a daemon restart or a reboot, the restored pane shows that history above a dim divider, and the new shell starts under it. `persist_scrollback_lines` (default 1000) and `persist_scrollback_kb` (default 2048) set the most lines and the most KiB one pane saves. The files hold what your panes printed, secrets included. Set `persist_scrollback = false` to stop this. The next time the daemon starts, it deletes the history it saved before. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#pane-history).
 
 The daemon's timings are in `[daemon]` as whole seconds. `0` is the default.
 The daemon reads them when it starts, and each has an environment variable,
@@ -479,7 +546,7 @@ time a dial to one machine may take is `connect_timeout` in that machine's
 
 `client_follows_upgrade` in `[daemon]` (default `true`) makes a client on this machine follow a live upgrade (`tuios daemon upgrade`). When the new image takes the session back and its build is newer than the client's, the client runs the binary the upgrade named, as `tuios attach` on the same terminal. The session, its panes and the flags you started the client with stay. A client of another machine, over ssh or in a browser, keeps its build. Set it to `false` to keep the old client running; it then says that it still runs the old build.
 
-`window_size` in `[daemon]` sets the size of a session that has more than one client. The names are the names of the tmux `window-size` option. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#session-size-with-more-than-one-client).
+`window_size` in `[daemon]` sets the size of a session that has more than one client. The names are the names of the tmux `window-size` option. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#session-size-with-more-than-one-client).
 
 | Value              | Size of the session                                                           |
 | ------------------ | ----------------------------------------------------------------------------- |
@@ -563,7 +630,7 @@ keep_awake = "agents"
 - When the daemon stops, or a live upgrade replaces it, the hold ends. The new daemon takes it again.
 - `tuios keep-awake agents` sets the value, applies it at once and saves it to the config file. `tuios keep-awake` shows the hold. `tuios doctor keep-awake` checks that this machine can be held awake. The Daemon tab of the settings has the same option. A change in the config file applies at once.
 
-`[hints]` sets what hints mode (`Ctrl+B F`) labels. See [HINTS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/HINTS.md).
+`[hints]` sets what hints mode (`Ctrl+B F`) labels. See [HINTS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/HINTS.md).
 
 `[panes]` sets `label_keys`, the keys that the pane labels (`Ctrl+B Q`) use. The default is `1234567890`. Letters `a` to `z` and digits are allowed. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#pane-labels).
 
@@ -571,9 +638,9 @@ keep_awake = "agents"
 
 `[panes] drag_and_drop = true` turns on drag and drop between panes over the kitty drag and drop protocol (OSC 72). A program that speaks it, such as yazi 26.9 or later, can drag files from its pane: hold the left button on a file in terminal mode and carry it to another pane. A pane whose program speaks the protocol takes the drop itself. Any other pane gets the paths as a paste, by the rules of [dragging a file into a pane](#drag-a-file-into-a-pane) below: quoted for the shell in the pane, and refused, with the reason in the label, when that pane could not use a path on this machine. The same rules hold the pane the drag starts from. Dropped text, as against paths, goes only into a pane whose program turned bracketed paste on. tuios reads no file for either side and refuses a drop back into the pane the drag came from. The default is `false`. The protocol is kitty's and still settling, so the switch is off until it is asked for.
 
-`[panes] drag_and_drop_desktop = true`, with `drag_and_drop`, bridges drags to and from the desktop when tuios runs in a terminal that speaks the same protocol itself: kitty 0.47 or later. tuios asks its terminal once at startup and, when it answers, registers as a program that takes drops and offers drags. A file dragged from a file manager or a browser onto the tuios window then lands on the pane under the pointer, by the rules above: a program that speaks the protocol takes it itself, any other pane gets the path as a paste. A file a program in a pane drags, from yazi say, becomes the desktop's drag and can be dropped on any other window; the drag image the desktop shows is the file names and the pane they come from. While the bridge is up the terminal recognises the drag gesture and tuios answers only one whose press went to a pane that offers drags, so moving a pane, selecting text and dragging a row of the rail are as they were. The bridge is for a terminal on this machine: a client over SSH, through tuios-web or attached to another machine's daemon does not register. Both switches take effect without a restart: turning the bridge off takes the registration back, turning it on asks the terminal again. The default is `false`.
+`[panes] drag_and_drop_desktop = true`, with `drag_and_drop`, bridges drags to and from the desktop when tuios runs in a terminal that speaks the same protocol itself: kitty 0.47 or later. tuios asks its terminal once at startup and, when it answers, registers as a program that takes drops and offers drags. A file dragged from a file manager or a browser onto the tuios window then lands on the pane under the pointer, by the rules above: a program that speaks the protocol takes it itself, any other pane gets the path as a paste. A file a program in a pane drags, from yazi say, becomes the desktop's drag and can be dropped on any other window; the drag image the desktop shows is the file names and the pane they come from. While the bridge is up the terminal recognises the drag gesture. tuios answers only a gesture whose press went to a pane that offers drags or to a row of the files section. Moving a pane, selecting text and moving the rows that order the rail are as they were. A dragged row of the files section becomes the desktop's drag: drop it on a pane to paste its path, or on another window to give that window the file. The bridge is for a terminal on this machine: a client over SSH, through tuios-web or attached to another machine's daemon does not register. Both switches take effect without a restart: turning the bridge off takes the registration back, turning it on asks the terminal again. The default is `false`.
 
-`[path_picker]` sets `show_hidden`. With `true`, the path picker (`Alt+;`) shows the names that start with a dot when it opens. The default is `false`. `Alt+H` in the picker shows or hides them. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#pick-a-path).
+`[path_picker]` sets `show_hidden`. With `true`, the path picker (`Alt+;`) shows the names that start with a dot when it opens. The default is `false`. `Alt+H` in the picker shows or hides them. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#pick-a-path).
 
 ## Open files from the sidebar [#open-files-from-the-sidebar]
 
@@ -646,12 +713,99 @@ open_copy_max_mb = 4096     # do not copy above this size, in MiB
 open_copy_keep_days = 7     # -1 keeps every copy
 ```
 
+## Previewers in quick look [#previewers-in-quick-look]
+
+A previewer is a command that quick look runs for a type of file. Quick look
+shows what the command prints. Use it for a type of file that tuios does not
+show, or to show a type in your own way.
+
+```toml
+[[quick_look.previewer]]
+name = "glow"
+match = ["*.md"]
+command = ["glow", "-s", "dark", "-w", "{width}", "{path}"]
+
+[[quick_look.previewer]]
+name = "chafa"
+mime = ["image/*"]
+command = ["chafa", "-f", "symbols", "-s", "{width}x{height}", "{path}"]
+
+[[quick_look.previewer]]
+name = "exif"
+match = ["*.jpg", "*.jpeg"]
+command = ["exiftool", "{path}"]
+output = "text"
+
+[[quick_look.previewer]]
+name = "tree"
+folder = true
+command = ["eza", "--tree", "--level=2", "--color=always", "{path}"]
+```
+
+| Key       | Meaning                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------- |
+| `name`    | The name on the row of tabs. Required.                                                                  |
+| `match`   | Globs on the file name, such as `*.md`. A glob with a `/` matches the whole path.                       |
+| `mime`    | Globs on the MIME type that tuios reads from the start of the file, such as `image/*`.                  |
+| `folder`  | `true` runs the previewer for a folder.                                                                 |
+| `command` | The program and its arguments, as a list. Required.                                                     |
+| `output`  | `ansi` (the default) is text with colours. `text` is plain text. `image` is a PNG, JPEG or GIF picture. |
+| `timeout` | The longest time the command may run, from `1s` to `30s`. The default is `5s`.                          |
+
+A previewer needs `match`, `mime` or `folder`. Each previewer that matches a
+file is a tab in quick look, in the order of the config. The first one is the
+view that the file opens on. Press `v` to show the next view. The views of
+tuios itself come after your previewers.
+
+These words in an argument become the values of the file:
+
+| Word                 | Value                               |
+| -------------------- | ----------------------------------- |
+| `{path}`             | The full path of the file           |
+| `{name}`             | The name of the file                |
+| `{dir}`              | The folder of the file              |
+| `{width}` `{height}` | The size of the preview in cells    |
+| `{line}`             | The line at the top of a text, or 1 |
+
+Other text in braces stays as it is, such as `{}` or a jq filter. A
+lowercase word in braces that is not in this table is an error.
+
+A command that uses `{width}` or `{height}` runs again when the preview
+changes size. The command also gets `COLUMNS`, `LINES` and
+`TUIOS_PREVIEW_PATH`. For `ansi`, it gets `CLICOLOR_FORCE=1` and `FORCE_COLOR=1`, because its output
+is not a terminal.
+
+How a previewer runs:
+
+- No shell reads the command. Each argument is one argument, also when the
+  path holds spaces or quotes.
+- The command runs in the folder of the file, with no input.
+- Quick look keeps the first 1 MiB of text. Then it stops the command and
+  says that the output is cut. A picture can be 8 MiB at most.
+- Quick look stops the command when you move to another file or close the
+  preview. This is also true for a file on another machine.
+- Quick look keeps only the colours and styles of `ansi` output. It drops
+  every other escape sequence.
+- When the command fails, the preview shows its exit code and the end of
+  its error output.
+
+A file on another machine shows the previewers of that machine: its own
+`config.toml` and its own plugins. Your machine sends only the path and the
+size. It never sends a command. The link must allow `files` and `open`.
+See [the `[hosts]` table](/docs/configuration/other-tables#the-hosts-table).
+
+A plugin can add a previewer. See [PLUGINS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/PLUGINS.md#quick-look-previewers).
+
 ## Drag a file into a pane [#drag-a-file-into-a-pane]
 
 [`appearance.sidebar.file_drag`](/docs/option-reference#appearance.sidebar.file_drag) lets you drag a row of the files section onto a
 pane. The pane gets the path, quoted for the shell in the pane. It is on by
 default. `I` on a row does the same for the focused pane, with this option on
-or off. See
+or off. With the desktop bridge on
+([`panes.drag_and_drop_desktop`](/docs/option-reference#panes.drag_and_drop_desktop)),
+a dragged row becomes the desktop's drag. Drop it on a pane to paste its
+path, or on another window, a file manager say, to give it the file.
+See
 [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#drag-a-file-into-a-pane).
 
 ```toml
@@ -659,12 +813,14 @@ or off. See
 file_drag = false
 ```
 
-`[scratch]` sets the size of the box in which `Ctrl+B g` shows the scratch terminal. The old `session` key is no longer used. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#the-scratch-terminal).
+`[scratch]` sets the size of the box in which `Ctrl+B g` shows the scratch terminal. The old `session` key is no longer used. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#the-scratch-terminal).
 
-`[pip]` sets the size (`width`, `height`, border included, default 40x12) and the first `corner` (default `bottom-right`) of the picture-in-picture view that `p` pins. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#picture-in-picture).
+`[pip]` sets the size (`width`, `height`, border included, in cells or a percent such as `"30%"`, default 40x12) and the first `corner` (default `bottom-right`, also `top-center` and `bottom-center`) of the picture-in-picture view that `p` pins. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#picture-in-picture).
 
-`[[keybindings.command]]` binds a key to a command that you write: a scratch terminal, a popup, a pane or a command with no window. A mistake in an entry is a warning, and tuios ignores that entry. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#command-keys).
+`[[keybindings.command]]` binds a key to a command that you write: a scratch terminal, a popup, a pane or a command with no window. A mistake in an entry is a warning, and tuios ignores that entry. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#command-keys).
 
-`[[actions]]` declares an action of your own, `user:NAME`: a built-in action, a program with its arguments (placeholders such as `{pane.cwd}` fill one argument each, and no shell reads them), or a plugin action. A key, a menu row or `tuios actions run` runs it. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#your-actions).
+`[[actions]]` declares an action of your own, `user:NAME`: a built-in action, a program with its arguments (placeholders such as `{pane.cwd}` fill one argument each, and no shell reads them), or a plugin action. A key, a menu row or `tuios actions run` runs it. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#your-actions).
 
-`[menus.NAME]` declares a menu: a title and a list of rows, each an action or a submenu with an optional `key`, `label` and `when`. `open_menu:NAME` opens it, as a which-key panel from a key and in place from a right-click menu. The target names (`pane`, `session`, `file` and the others) are the shipped right-click menus: `add` puts rows after the row `after` names, `remove` takes rows out, and `items` replaces them. An action's `targets` and `when` decide where its row shows. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#your-menus).
+`[menus.NAME]` declares a menu: a title and a list of rows, each an action or a submenu with an optional `key`, `label` and `when`. `open_menu:NAME` opens it, as a which-key panel from a key and in place from a right-click menu. The target names (`pane`, `session`, `file` and the others) are the shipped right-click menus: `add` puts rows after the row `after` names, `remove` takes rows out, and `items` replaces them. An action's `targets` and `when` decide where its row shows. The which-key panel shows the rows in the order you write them, and a `"---"` row starts a new group. The panel title is the `title` as you write it. tuios ships one menu of its own, `start`: a short menu in plain words with New terminal, Split, Close, Find a file, Select and copy text, All commands, Settings and Help. Bind `open_menu:start` to a key to open it. A `[menus.start]` of your own replaces it. See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#your-menus).
+
+`[keybindings.modes.NAME]` declares a key mode: a set of keys that stays on until `esc` or `leave_mode`. `enter_mode:NAME` turns it on. `exclusive` drops the keys the mode does not bind, and `once` turns the mode off after one key. Modes stack, and the dock shows a chip while one is on. See [Key modes](/docs/keybindings/panes-panels-and-workspaces-part-2#key-modes).

@@ -594,6 +594,19 @@ function renderPart(page, part, parts, ref, known, ctx) {
       }
       node.children.push({ type: "text", value: ` [#${id}]` });
     }
+    // GFM reads text such as http://host:port in an option's description as
+    // a link. When it is not a URL, show it as code, as the doc means it.
+    if (
+      node.type === "link" &&
+      node.children.length === 1 &&
+      node.children[0].type === "text" &&
+      node.children[0].value === node.url &&
+      /^[a-z][a-z\d+.-]*:\/\//i.test(node.url) &&
+      !URL.canParse(node.url)
+    ) {
+      parent.children[index] = { type: "inlineCode", value: node.url };
+      return;
+    }
     if (node.type === "link" || node.type === "definition") {
       node.url = rewriteUrl(node.url, page.source, ref, ctx);
     }

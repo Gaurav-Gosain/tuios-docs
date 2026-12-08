@@ -6,9 +6,9 @@ icon: Braces
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
 
 ## `attach-presence` <Since verb="attach-presence" /> [#attach-presence]
 
@@ -92,16 +92,33 @@ No params.
 {"id":1,"verb":"list-hosts"}
 ```
 
+## `list-rex` [#list-rex]
+
+List the Rex servers tuios knows, with their sessions and blocks: this machine's server, the hosts in its host list, and \[rex] servers. Each block names the tuios pane that shows it. \[rex] list = false lists none.
+
+| Param | Type | Required | Default | Description                                                   |
+| ----- | ---- | -------- | ------- | ------------------------------------------------------------- |
+| `all` | bool |          | `false` | Also list this machine's server when no Rex server runs here. |
+
+| Result field | Type      | Description                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `servers`    | \[]object | One row per server: name, target, source (local, rex or config), status (up, connecting, down or absent), reason, last\_ok (Unix nanoseconds), and sessions. A session has id, label and blocks. A block has id, label (empty for Rex's default label), title, window\_id, window\_label, detached, focused and pane (session and window of the tuios pane that shows it). |
+
+```json
+{"id":1,"verb":"list-rex"}
+```
+
 ## `open-host-connection` <Since verb="open-host-connection" /> [#open-host-connection]
 
 Turn this connection into a connection to the daemon on one host. After the reply, every byte written here reaches that daemon and every byte it writes comes back. Send nothing until the reply has arrived.
 
 The connection stays open after the reply.
 
-| Param           | Type   | Required | Default | Description                                                                                                                                                              |
-| --------------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `host`          | string |          |         | A host by name from the \[hosts] config table.                                                                                                                           |
-| `ssh_auth_sock` | string |          |         | The caller's SSH\_AUTH\_SOCK. With \[daemon] ssh\_agent = "follow", the agent link the link's ssh forwards points at it while this caller is the newest person attached. |
+| Param           | Type   | Required | Default | Description                                                                                                                                                                                                     |
+| --------------- | ------ | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host`          | string |          |         | A host by name from the \[hosts] config table.                                                                                                                                                                  |
+| `ssh_auth_sock` | string |          |         | The caller's SSH\_AUTH\_SOCK. With \[daemon] ssh\_agent = "follow", the agent link the link's ssh forwards points at it while this caller is the newest person attached.                                        |
+| `half_close`    | bool   |          |         | For a connection that will carry a TCP connection (port-connect): pass on a half-close in each direction instead of closing the whole connection, so a client that shuts its write side still reads the answer. |
 
 | Result field     | Type   | Description                                                                                                             |
 | ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
@@ -138,23 +155,85 @@ Register a phone's Web Push subscription, so the phone gets Inbox items while it
 {"id":1,"verb":"register-push","params":{"endpoint":"https://push.example.net/s/abc","p256dh":"BNc...","auth":"tBH...","device":"pixel","human_nonce":"<from attach-presence>"}}
 ```
 
+## `restrict-to-grants` [#restrict-to-grants]
+
+Hold this connection to pane grants for the rest of its life, as the daemon holds a pane. The TRP server calls it on each daemon connection of an agent token, before the first verb. A connection held to grants reaches only what they allow, its events come only from its session unless it holds admin, and it cannot make, list or revoke agent tokens. Without admin it may call only a fixed list of verbs, and each parameter that names a session, a session id or a pane must name its session or a pane in it. A parameter that names a local path, a process, another machine or more than one session is refused. The restriction cannot be changed or removed. A pane, a plugin, a link or a connection that is already restricted is refused, because it holds grants or a scope of its own.
+
+| Param     | Type      | Required | Default | Description                                                                                                                                                                                                              |
+| --------- | --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `grants`  | \[]string | yes      |         | The grants to hold the connection to: read, write, mail, fan, respond, files, task or admin. none holds it to the open verbs only. One of `read`, `write`, `mail`, `fan`, `respond`, `files`, `task`, `admin` or `none`. |
+| `session` | string    |          |         | The session the grants reach, by name or id. Kept by id, so a rename changes nothing.                                                                                                                                    |
+| `panes`   | \[]string |          |         | The only panes of the session the connection may type into, by name, index or id. Each typing verb must then name one of them with window, and other write verbs are refused. Needs session.                             |
+| `label`   | string    |          |         | A name for refusals and the daemon log, such as the id of the token. Default: the client id.                                                                                                                             |
+
+| Result field | Type      | Description                                                        |
+| ------------ | --------- | ------------------------------------------------------------------ |
+| `grants`     | \[]string | The grants the connection holds now.                               |
+| `session`    | string    | The current name of the session the grants reach. Empty when none. |
+| `panes`      | \[]string | The window ids of the panes the connection may type into.          |
+
+```json
+{"id":1,"verb":"restrict-to-grants","params":{"grants":["read"],"session":"work","label":"ci-reader"}}
+```
+
+## `rex-close` [#rex-close]
+
+Close a block of a Rex server and end its program. A tuios pane that shows the block closes with it.
+
+| Param      | Type   | Required | Default | Description                                 |
+| ---------- | ------ | -------- | ------- | ------------------------------------------- |
+| `server`   | string | yes      |         | The Rex server, by the name list-rex gives. |
+| `block_id` | string | yes      |         | The block to close.                         |
+
+| Result field | Type | Description                     |
+| ------------ | ---- | ------------------------------- |
+| `closed`     | bool | True when Rex closed the block. |
+
+```json
+{"id":1,"verb":"rex-close","params":{"server":"local","block_id":"block:01a2"}}
+```
+
+## `rex-pane` [#rex-pane]
+
+Report the Rex block that the calling pane shows. tuios rex-attach calls it. The pane then takes the block's label as its name, and list-rex names the pane on the block.
+
+| Param        | Type   | Required | Default | Description                                                                                |
+| ------------ | ------ | -------- | ------- | ------------------------------------------------------------------------------------------ |
+| `target`     | string |          |         | The Rex server as the pane was given it, such as local or a tailnet host.                  |
+| `endpoint`   | string | yes      |         | The address the pane reached the server at, such as unix:///run/user/1000/rex/server.sock. |
+| `session_id` | string | yes      |         | The Rex session of the block.                                                              |
+| `block_id`   | string | yes      |         | The Rex block the pane shows.                                                              |
+
+| Result field | Type   | Description       |
+| ------------ | ------ | ----------------- |
+| `window_id`  | string | The calling pane. |
+
+```json
+{"id":1,"verb":"rex-pane","params":{"target":"local","endpoint":"unix:///run/user/1000/rex/server.sock","session_id":"session:01a2","block_id":"block:01a2"}}
+```
+
 ## `stream-pane` <Since verb="stream-pane" /> [#stream-pane]
 
-Stream one pane as bytes, for a client that is not tuios. The reply is one JSON line, and after it the connection carries binary frames both ways: a type byte, a 4-byte big-endian length, then the payload. From the daemon: S snapshot (u64 seq, u16 cols, u16 rows, then bytes that paint the pane on a fresh emulator of that size), O output (u64 seq after the frame's last byte, then the pane's bytes), R resize (u64 seq, u16 cols, u16 rows), E error (JSON code and message, for a refused frame or a lease that was not renewed; the stream goes on), X exit (the reason: exited N when the pane's program exited with status N, killed N when signal N ended it, closed when its window closed first, or refused: … when the caller may no longer read it; the connection then closes). From the client: I input (at most 64 KiB of bytes typed into the pane, checked as send-text is), L lease (u16 cols, u16 rows, 0 0 to release; send it again every 10 seconds, or the lease ends after 30). Skip a frame type you do not know: read its length and drop that many bytes. At most 4 I frames wait for a pane that does not read, and the next gets E busy. The stream never changes the pane's size or the session's. A lease holds the pane at most at its size while the stream is open, and the pane goes back to the size its clients asked for when the lease ends.
+Stream one pane as bytes, for a client that is not tuios. The reply is one JSON line, and after it the connection carries binary frames both ways: a type byte, a 4-byte big-endian length, then the payload. From the daemon: S snapshot (u64 seq, u16 cols, u16 rows, then bytes that paint the pane on a fresh emulator of that size), O output (u64 seq after the frame's last byte, then the pane's bytes), R resize (u64 seq, u16 cols, u16 rows), E error (JSON code and message, for a refused frame or a lease that was not renewed; the stream goes on), H history (u64 id of the first history row of the next S, for pane-history), X exit (the reason: exited N when the pane's program exited with status N, killed N when signal N ended it, closed when its window closed first, or refused: … when the caller may no longer read it; the connection then closes). From the client: I input (at most 64 KiB of bytes typed into the pane, checked as send-text is), L lease (u16 cols, u16 rows, 0 0 to release, optional u16 cell width and height in pixels; send it again every 10 seconds, or the lease ends after 30), V viewer (viewer JSON), F shown (byte 0 hidden, 1 shown, 2 shown and focused, which counts as a focused client and marks a finished turn seen). Skip a frame type you do not know: read its length and drop that many bytes. At most 4 I frames wait for a pane that does not read, and the next gets E busy. The stream never changes the pane's size or the session's. A lease holds the pane at most at its size while the stream is open, and the pane goes back to the size its clients asked for when the lease ends.
 
 The connection stays open after the reply.
 
-| Param        | Type   | Required | Default | Description                                                                                                                                                                                                                                                                            |
-| ------------ | ------ | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session`    | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                                                                                                                                               |
-| `window`     | string |          |         | The pane to stream: a window id or name.                                                                                                                                                                                                                                               |
-| `from_seq`   | int    |          |         | The seq the client reached on an earlier stream of this pane. With boot\_id, the stream resumes there when the daemon still holds the bytes after it.                                                                                                                                  |
-| `boot_id`    | string |          |         | The boot\_id of the stream from\_seq came from. A different one means the daemon restarted, and the stream starts with a snapshot.                                                                                                                                                     |
-| `lease_cols` | int    |          |         | Hold the pane at most this many columns wide while the stream is open. Needs lease\_rows. It needs what resize needs.                                                                                                                                                                  |
-| `lease_rows` | int    |          |         | Hold the pane at most this many rows high while the stream is open. Needs lease\_cols.                                                                                                                                                                                                 |
-| `session_id` | string |          |         | The session by its id, which a rename does not change. It wins over session. The reply carries it.                                                                                                                                                                                     |
-| `fit`        | bool   |          |         | Make the lease a viewer's: while no TUI client shows the session, the pane takes the size of the largest fit lease held, and goes back to its own size when the last one ends. While a client shows the session, a fit lease only holds the pane smaller.                              |
-| `viewer`     | object |          |         | The terminal the stream shows the pane in: bg, fg (#rrggbb), palette (sixteen comma-separated #rrggbb), kitty and sixel (bool). While no TUI client shows the session, the daemon answers the pane's OSC 10, 11 and 4, DA1 and kitty graphics queries from the newest viewer's report. |
+| Param               | Type   | Required | Default | Description                                                                                                                                                                                                                                                                            |
+| ------------------- | ------ | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session`           | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                                                                                                                                               |
+| `window`            | string |          |         | The pane to stream: a window id or name.                                                                                                                                                                                                                                               |
+| `from_seq`          | int    |          |         | The seq the client reached on an earlier stream of this pane. With boot\_id, the stream resumes there when the daemon still holds the bytes after it.                                                                                                                                  |
+| `boot_id`           | string |          |         | The boot\_id of the stream from\_seq came from. A different one means the daemon restarted, and the stream starts with a snapshot.                                                                                                                                                     |
+| `lease_cols`        | int    |          |         | Hold the pane at most this many columns wide while the stream is open. Needs lease\_rows. It needs what resize needs.                                                                                                                                                                  |
+| `lease_rows`        | int    |          |         | Hold the pane at most this many rows high while the stream is open. Needs lease\_cols.                                                                                                                                                                                                 |
+| `session_id`        | string |          |         | The session by its id, which a rename does not change. It wins over session. The reply carries it.                                                                                                                                                                                     |
+| `fit`               | bool   |          |         | Make the lease a viewer's: while no TUI client shows the session, the pane takes the size of the largest fit lease held, and goes back to its own size when the last one ends. While a client shows the session, a fit lease only holds the pane smaller.                              |
+| `yield`             | bool   |          |         | A fit lease that yields to a TUI client. On the local socket it lasts until the stream closes.                                                                                                                                                                                         |
+| `repaint_on_resize` | bool   |          | `false` | On a resize send an S snapshot in place of R.                                                                                                                                                                                                                                          |
+| `row_ids`           | bool   |          | `false` | Send the H frame, the id of the snapshot's first history row for pane-history, before each S.                                                                                                                                                                                          |
+| `cell_width`        | int    |          |         | Viewer cell width in pixels, for a fit lease.                                                                                                                                                                                                                                          |
+| `cell_height`       | int    |          |         | Viewer cell height in pixels.                                                                                                                                                                                                                                                          |
+| `viewer`            | object |          |         | The terminal the stream shows the pane in: bg, fg (#rrggbb), palette (sixteen comma-separated #rrggbb), kitty and sixel (bool). While no TUI client shows the session, the daemon answers the pane's OSC 10, 11 and 4, DA1 and kitty graphics queries from the newest viewer's report. |
 
 | Result field | Type   | Description                                                                                                        |
 | ------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -174,4 +253,86 @@ The connection stays open after the reply.
 
 ```json
 {"id":1,"verb":"stream-pane","params":{"session":"work","window":"build","from_seq":48211,"boot_id":"<from the last reply>","lease_cols":45,"lease_rows":20}}
+```
+
+## `trp-pin` [#trp-pin]
+
+Give the pin of the TRP server that runs on this machine, for the first contact of a client. tuios connect HOST calls it over the SSH link of the host, keeps the pin, and then connects over TRP. The pin is the SHA-256 of the public key of the server, so it is not a secret. TRP is experimental, and the server runs only after tuios server --listen.
+
+No params.
+
+| Result field | Type   | Description                                                                                         |
+| ------------ | ------ | --------------------------------------------------------------------------------------------------- |
+| `running`    | bool   | True when a TRP server runs on this machine.                                                        |
+| `pin`        | string | The pin of the server key: SHA256: and the unpadded base64 of the hash. Absent when no server runs. |
+| `addr`       | string | The address the server listens on. Absent when no server runs.                                      |
+| `port`       | int    | The port the server listens on, over UDP and TCP. Absent when no server runs.                       |
+
+```json
+{"id":1,"verb":"trp-pin"}
+```
+
+## `trp-token-create` [#trp-token-create]
+
+Make an agent token for the TRP server of this machine. An agent or a script on another machine gives the token in place of an SSH key, and gets only what the token names: pane grants, held by the daemon as for a pane, and TRP streams. A token that names no grant and no stream is refused, because it would grant nothing. The token is in the result once and is never shown again: the daemon keeps only its SHA-256. Only the person, or a pane that holds admin and every grant of the token, can make one, and never over a link. TRP is experimental.
+
+| Param     | Type      | Required | Default | Description                                                                                                                                                                                                                                           |
+| --------- | --------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`   | string    |          |         | A name for the token, for the person, at most 64 bytes. Default: token and the start of its id.                                                                                                                                                       |
+| `grants`  | \[]string |          |         | Pane grants: read, write, mail, fan, respond, files, task or admin. See tuios pane-grants for what each allows. admin cannot be bound to a session or to panes. One of `read`, `write`, `mail`, `fan`, `respond`, `files`, `task`, `admin` or `none`. |
+| `streams` | \[]string |          |         | TRP streams the token may open: attach (a full client, needs admin), transfer (tuios cp over TRP, needs admin), forward (a port forward). Default: none. One of `attach`, `transfer` or `forward`.                                                    |
+| `session` | string    |          |         | Bind the grants to this session, by name or id. Every grant but admin needs it, as the grants of a pane reach the session of the pane. read also reaches its fan group.                                                                               |
+| `panes`   | \[]string |          |         | The only panes of the session the token may type into, by name, index or id. Needs session, and write, fan or respond.                                                                                                                                |
+| `expires` | string    |          | `1h`    | How long the token works: 30m, 8h or 7d, from 1 minute to 30 days.                                                                                                                                                                                    |
+
+| Result field | Type      | Description                                                                                              |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------------- |
+| `token`      | string    | The token: tt1\_, the id, \_ and the secret. Keep it secret. It is shown only here.                      |
+| `scopes`     | \[]string | The scopes a TRP Welcome gives a client of the token: each grant, stream:NAME, session:ID and pane:ID.   |
+| `running`    | bool      | True when a TRP server runs on this machine.                                                             |
+| `pin`        | string    | The pin of the TRP server key, for the client. Absent when no server runs.                               |
+| `port`       | int       | The port of the TRP server. Absent when no server runs.                                                  |
+| `id`         | string    | The id of the token. It names the token in trp-token-list and trp-token-revoke. It is not a secret.      |
+| `label`      | string    | The label of the token, for the person.                                                                  |
+| `grants`     | \[]string | The pane grants of the token. The daemon holds every verb and event of the token to them, as for a pane. |
+| `streams`    | \[]string | The TRP streams the token may open: attach, transfer or forward.                                         |
+| `session`    | string    | The name of the session the token is bound to now. Absent for a token not bound to a session.            |
+| `session_id` | string    | The id of that session. The token follows the session by id, so a rename changes nothing.                |
+| `panes`      | \[]string | The only panes the token may type into, by window id. Absent for no such limit.                          |
+| `created`    | string    | When the token was made, RFC 3339 in UTC.                                                                |
+| `expires`    | string    | When the token stops working, RFC 3339 in UTC.                                                           |
+
+```json
+{"id":1,"verb":"trp-token-create","params":{"label":"ci reader","grants":["read"],"session":"work","expires":"8h"}}
+```
+
+## `trp-token-list` [#trp-token-list]
+
+List the agent tokens of the TRP server of this machine that have not expired, oldest first. It never shows a secret. Only the person, or a pane that holds admin, can list them, and never over a link.
+
+No params.
+
+| Result field | Type      | Description                                                                                      |
+| ------------ | --------- | ------------------------------------------------------------------------------------------------ |
+| `tokens`     | \[]object | One object per token: id, label, grants, streams, session, session\_id, panes, created, expires. |
+
+```json
+{"id":1,"verb":"trp-token-list"}
+```
+
+## `trp-token-revoke` [#trp-token-revoke]
+
+Revoke an agent token. A TRP server refuses it from then on, closes the connections that use it and ends their sessions, so a resume cannot bring them back. Only the person, or a pane that holds admin and every grant of the token, can revoke one, and never over a link.
+
+| Param | Type   | Required | Default | Description                                      |
+| ----- | ------ | -------- | ------- | ------------------------------------------------ |
+| `id`  | string | yes      |         | The id of the token, as trp-token-list gives it. |
+
+| Result field | Type   | Description                      |
+| ------------ | ------ | -------------------------------- |
+| `id`         | string | The id of the revoked token.     |
+| `revoked`    | bool   | True when the token was revoked. |
+
+```json
+{"id":1,"verb":"trp-token-revoke","params":{"id":"mfrggzdfmztwq2lk"}}
 ```

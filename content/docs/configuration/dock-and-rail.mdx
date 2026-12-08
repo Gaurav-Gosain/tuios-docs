@@ -6,9 +6,9 @@ icon: Settings
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
+This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
 
 ## The dock's components [#the-docks-components]
 
@@ -48,6 +48,8 @@ middle of the terminal. A notification does not move it or shorten its
 minimized pane labels. On a crowded bar, the center moves left to keep the
 right-hand cells on the screen. Click a cut notification to read the full
 message.
+`buttons` shows five buttons: New, Split, Close, Help and Settings. Click a button to run its action. New opens a terminal. Split divides the pane side by side. Close closes the pane. Help shows the help. Settings opens the settings. Point at a button to read what it does. The buttons are always on the right. On a narrow dock, the buttons show icons instead of words. When the icons do not fit, the last buttons go into a more button at the end of the row. Click it to see them.
+
 `transfers` shows the copies between machines. It shows nothing while no copy
 exists. One copy is a bar and a percent, `[####--] 61%`. More copies are a
 count and a percent, `3 copies 42%`. `waiting` means a link is down, and
@@ -60,9 +62,16 @@ default list. `[dock.session]` takes `format` (`{session}`, `{workspace}`,
 A custom component's first line of stdout becomes its cell, it is hidden when
 the command fails, and `tuios list-dock-components` says which and why.
 The `command` and the `on-click` command get `TUIOS_SESSION`, `TUIOS_SOCKET`
-and `TUIOS_DOCK_COMPONENT`, the name of the component. The `on-click` command
+and `TUIOS_DOCK_COMPONENT`, the name of the component. They also get
+`TUIOS_ATTACHED_HOST`. It is the `[hosts]` name of the machine that the client
+is attached to, such as `build` after `tuios attach --host build`. It is empty
+for a session on this machine. The `on-click` command
 also gets `TUIOS_CLICK_BUTTON`, the mouse button: `1` for left, `2` for middle
 and `3` for right.
+The commands run on the machine of the client. To act on the attached machine,
+send the work there, for example with `tuios run --host "$TUIOS_ATTACHED_HOST"`.
+When the `on-click` command fails, tuios shows a notice with the exit status
+and the last line that the command wrote to stderr.
 tuios runs one copy of the command at a time. When an event arrives while the
 command runs, tuios runs the command one more time when it ends. An interval
 that comes due while the command runs is skipped.
@@ -135,7 +144,7 @@ inactive_bg      = "bright_black"
 active_underline = false
 ```
 
-Besides `{index}` and `{name}`, the tab format takes `{icon}` and `{zoom}`.
+Besides `{index}` and `{name}`, the tab format takes `{title}`, `{label}`, `{icon}` and `{zoom}`.
 `{name}` is the name you gave the workspace. A workspace you did not name
 shows the name its active pane gave with OSC 1. The active pane is the focused
 one, or the one that had the focus last. Only OSC 1 counts: shells and agents
@@ -147,6 +156,21 @@ A workspace with neither name has an empty `{name}` when the format has
 dropped with it, so `"{index} {name}"` shows `7` for such a workspace and
 `7 api` for one named `api`. In a format without `{index}`, such as the
 default `{name}`, its `{name}` is its number.
+`{title}` is the title of the workspace's active pane, as its title bar shows
+it through `appearance.window_title_format`. The tab follows the title, as
+tmux's `automatic-rename` does, also for a workspace you are not looking at.
+With `"{index} {title}"` a tab reads `1 nvim` while you edit and `1 ~/src`
+at the prompt. An empty title goes with its separator, as an empty `{name}`
+does. A format that comes out empty shows the number.
+`{label}` is the name you gave the workspace. A workspace you did not name
+takes the name of its active pane: the name the pane's program gave with OSC 1,
+else the pane's title as `{title}` shows it. A name you gave the pane, with
+`tuios set-window --name` or a rename, is part of that title and beats the
+OSC 1 name, so a name you give always wins over one a program gives. With none
+of these `{label}` is empty and goes with its separator, so `{index}` carries
+the tab. With `"{index} {label}"` a tab reads `1 ~/src/app` at the prompt,
+`1 nvim` while you edit, and `2 api` for a workspace named `api`. Like
+`{title}`, it follows a workspace you are not looking at.
 `{index}` is the workspace's number, which is its position: dragging a tab to
 another place, or moving the workspace with `move_workspace_left` and
 `move_workspace_right`, renumbers it, and `Alt+N` goes to it by its new number.
@@ -175,6 +199,34 @@ activity_marker = "#"         # after the label when a pane on it printed
 - Attached to a daemon, the marks need a daemon of this version or newer.
   An older daemon does not report a pane on another workspace, so its tab
   gets no bell or activity mark.
+
+#### Tab colours by agent state [#tab-colours-by-agent-state]
+
+Six keys colour the tab of a workspace you are not looking at by what the
+agent on it does, in the pill style and the flat style:
+
+```toml
+[dock.tabs]
+attention_fg = "#ffffff"   # an agent asks for input or stopped on an error
+attention_bg = "#d7263d"
+working_bg   = "#f2c14e"   # an agent works
+done_bg      = "#4e8cf2"   # an agent finished a turn you have not looked at
+```
+
+- Each state has a `_fg` key for the tab's ink and a `_bg` key for its
+  ground: `attention_fg` and `attention_bg`, `working_fg` and `working_bg`,
+  `done_fg` and `done_bg`. Each takes any [colour value](/docs/configuration/motion-rendering-and-themes#colour-values).
+- A tab shows one state. Waiting comes first, then working, then done.
+- With only the `_bg` key of a state set, tuios picks an ink that reads on
+  that ground.
+- A `done` tab goes back to its own colours once you look at the workspace.
+- The current workspace's tab never carries them.
+- With every key of a state empty, tuios draws nothing for that state.
+
+A script that knows something tuios does not, such as a pull request that is
+ready to merge, colours a tab itself with `tuios set-workspace-accent 2 green`
+(`tuios set-workspace-accent 2` clears it). The accent is the tab's ground
+while the workspace is out of view. A state colour above wins over it.
 
 `examples/dock/README.md` is the full contract and five working recipes.
 
@@ -322,8 +374,13 @@ and the pane that has focus:
 row_style = "pill"
 ```
 
+When the layout has no terminals section, or the focused pane's terminals
+row is out of view, the agents row of that pane carries the mark instead,
+and `underline` and `pill` mark only its name: the prefix (`session/`,
+`harness/`) and the tokens after the name keep their own styles.
+
 A row that waits for a person keeps its attention mark in the gutter. The
-marker glyph is the `marker` role of the glyph set (see [GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/GLYPHS.md)).
+marker glyph is the `marker` role of the glyph set (see [GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/GLYPHS.md)).
 The option is on the settings page, in the Sidebar section.
 
 The focused pane's row in the terminals section carries the mark. Sometimes
@@ -344,7 +401,7 @@ The path picker types a path at the cursor of a pane. It lists the same folder
 as the files section: the folder that the shell in the pane is in. Press
 `Alt+;` in terminal mode, or `Ctrl+B .`. Type to filter, `Tab` to open a
 folder, and `Enter` to type the path. See
-[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#pick-a-path).
+[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#pick-a-path).
 
 ## Where worktrees go [#where-worktrees-go]
 
@@ -439,9 +496,10 @@ them to the file list. `[review] focus` picks the side a review opens on:
 focus = "files"
 ```
 
-It applies to every review that opens, and to an attempt opened from the
-compare view. A review with no changes opens on the diff, which says so. `r`,
-`u` and `b` read the open review again and keep the side that has the keys.
+It applies to every review that opens, with or without changes, and to an
+attempt opened from the compare view. `r`, `u` and `b` read the open review
+again and keep the side that has the keys, so it stays on the side the
+setting picked until `tab`, or enter on a file, moves the keys.
 The setting is on the settings page, in the Behavior section, and
 `tuios set-config review.focus files` applies from the next review. A value
 other than `diff` or `files` reads as `diff`, with a warning when the config
@@ -498,7 +556,9 @@ Each group's row ends in a fold mark. These controls fold and open the group:
 
 A click on a main checkout's row opens its session. A folded row shows `+N` for
 the sessions that it holds, the loudest agent state of the group, and the mark
-of the attached session when that session is in the group.
+of the attached session when that session is in the group. The rail's cursor
+and the `next_session` and `prev_session` keys skip the sessions of a folded
+group (see [Next and previous session](/docs/keybindings/keys-by-mode#next-and-previous-session)).
 
 Drag a group's row to move the whole group. Drag a worktree row to move it inside
 its group. The reorder keys follow the same rule.
@@ -534,6 +594,64 @@ The section goes after `terminals` with a share of 25, as in the default layout.
 A layout with no `terminals` has it after `sessions`, and a layout with neither
 has it above `agents`. The section stays open for this client until you close it
 or the client exits. The value of [`appearance.sidebar.sections`](/docs/option-reference#appearance.sidebar.sections) does not change.
+
+## The projects section [#the-projects-section]
+
+The projects section groups the panes of every session by the git or jj
+repository they are in. Each project shows its name, and under it the panes
+whose shell is in that repository or in a folder inside it. A pane in a
+linked worktree goes under the main checkout of its repository. A pane in a
+session on another machine goes under the repository of its worktree session.
+A pane in no repository is not in the section. The terminals section still
+shows it.
+
+The section is not in the default layout. Add `projects` to
+[`appearance.sidebar.sections`](/docs/option-reference#appearance.sidebar.sections),
+or open Settings, go to Sidebar, select Sections, and press enter on
+`projects`:
+
+```toml
+[appearance.sidebar]
+sections = "sessions:25,projects,terminals,agents:34"
+```
+
+Click a project, or press enter on it in the rail, to fold its panes away. A
+folded project shows how many panes it has, and the state of the agent that
+most needs you. Click it again to open it. The rail keeps the folded projects
+after a restart. Click a pane, or press enter on it, to focus it. A pane in
+another session shows the name of that session on the right, and a click
+switches to that session.
+
+## Git marks in the files section [#git-marks-in-the-files-section]
+
+In a git repository, the files section marks each file that git sees as
+changed. A letter shows at the right of the row, and the name shows in the
+color of the letter:
+
+| Letter | What it means                                        |
+| ------ | ---------------------------------------------------- |
+| `M`    | Modified. The change can be staged or not staged     |
+| `A`    | Added. The new file is staged                        |
+| `U`    | Untracked. git does not track the file               |
+| `D`    | Deleted                                              |
+| `R`    | Renamed                                              |
+| `C`    | In conflict. A merge or a rebase stopped on the file |
+
+A folder that holds a changed file shows a dot. A folder outside a repository
+shows no marks. A folder on another machine shows no marks.
+
+tuios runs `git status` for the listed folder only. It runs again when a file
+in the listed folder or in an open tree folder changes, when the repository
+changes (a stage, a commit, a checkout), and when a command in the pane ends.
+Nothing polls. While the rail is hidden, `git status` does not run.
+
+To turn off the marks, set
+[`appearance.sidebar.files_git_status`](/docs/option-reference#appearance.sidebar.files_git_status) to `false`:
+
+```toml
+[appearance.sidebar]
+files_git_status = false
+```
 
 ## The files section style [#the-files-section-style]
 
@@ -613,7 +731,7 @@ header_style = "icon"
 
 The icons are glyph roles: `section_sessions`, `section_terminals`,
 `section_agents`, `section_files` and `section_git` (see
-[GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/GLYPHS.md)). With Nerd Fonts on, the default icons are Nerd Font
+[GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/GLYPHS.md)). With Nerd Fonts on, the default icons are Nerd Font
 icons. The `unicode` glyph set has its own. With no icon, the header is plain.
 `header_case` still sets the case of the label. On a narrow rail, a pill or
 an icon can leave no room for a header's `+`.
@@ -670,7 +788,8 @@ These options are in the [option reference](/docs/option-reference): [`appearanc
 
 The command is a dock component that draws on the rail, so the dock's rules
 apply: it runs in the client, under a three second timeout, with bounded
-output; SGR colour survives and every other control sequence is stripped; a
+output; SGR colour and OSC 8 links survive and every other control sequence
+is stripped; a
 command that fails, times out or prints nothing leaves the title over an
 empty section, never an earlier run's rows; five failures in a row stop it
 until the config reloads or `tuios refresh-dock rail/custom`; and
@@ -679,6 +798,10 @@ nothing. Rows are cut to the rail's width and to the lines the section's
 share gives it, with `… +N` for the ones below the fold. While some are below
 the fold the section draws a scroll thumb in the rail's edge rule (see
 [A rail section that overflows](#a-rail-section-that-overflows)).
+A row keeps the OSC 8 links its command prints. A click on a link opens it,
+a click on the rest of the row opens the row's first link, and <kbd>Enter</kbd> on the row's cursor does the same. The link opens as a link
+in a pane does, through `appearance.link_opener`. A row with no link opens
+nothing.
 
 Each run gets the client's environment plus `TUIOS_SESSION`, `TUIOS_SOCKET`,
 `TUIOS_RAIL_SECTION` (`custom`), `TUIOS_RAIL_WIDTH` (the columns a row may

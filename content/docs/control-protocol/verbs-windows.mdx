@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
 
 ## list-windows [#list-windows]
 
@@ -46,7 +46,7 @@ program's name. It is omitted at a shell prompt.
 A window whose process runs on another machine also has `host`. While the link
 to it is lost and the pane is being reattached, it has `host_link:
 "reconnecting"` and `host_link_until`, the unix time the far machine stops
-keeping the process (see [A pane that outlives its link](/docs/control-protocol/verbs-the-inbox-the-queue-and-review#a-pane-that-outlives-its-link)).
+keeping the process (see [A pane that outlives its link](/docs/control-protocol/verbs-input-and-output#a-pane-that-outlives-its-link)).
 
 A window with a pane on this daemon also has `history_rows` and `revision`,
 the numbers [capture-pane](/docs/control-protocol/verbs-input-and-output#capture-pane) reports. A reader can compare
@@ -58,9 +58,40 @@ pane started, and `tty`, the path of its terminal device. A zoomed window has
 `zoomed: true`. A floating window has `floating: true`. It sits over the tiled
 windows at its own rectangle.
 
+A window whose process exited has `exited: true` and `exit_code`. It also has
+`signal` when a signal ended the process. A window opened with `keep_open` has
+`keep_open: true`, before and after the exit. A client that was not attached
+when the process exited reads these fields to decide what to do with the
+window: close it, or keep it open with its exit status.
+
 A window that a process in another pane opened has `started_by`, that pane
 as `{"session", "window"}`. See
 [Which pane started a pane](/docs/control-protocol/verbs-search#which-pane-started-a-pane).
+
+With `foreground: true`, each window also has `foreground_state`, which says
+what holds the pane's terminal:
+
+- `shell`: the pane's own shell does, and it runs nothing in its process
+  group. That is a pane at its prompt. A job the shell runs in the background
+  has a group of its own and is not counted.
+- `program`: another process group does, the shell runs a process in its own
+  group (a script's commands), or the process the pane started is not a shell.
+- `unknown`: the kernel did not say. The pane's process is on another machine
+  or has exited, or the platform does not tell which group holds a terminal.
+  It is not an idle pane.
+
+The state is read from the kernel for the call. It needs no attached client
+and no shell integration, and it is never a value left from an earlier read,
+as an empty `foreground_cmd` can be. The read costs a few process reads a
+pane, so it is made only when asked for.
+
+`foreground_process_group_id` and `foreground_processes` come with it: the
+leader of that group and the members behind it, each with `pid` and `name`.
+A caller that may type into the pane (the person, the pane itself, a pane
+that holds `write` on the pane's session, or `admin`) also gets each
+process's `argv`, `argv0`, `cmdline` and `cwd`. A pane with `read` only does
+not, because arguments can carry secrets that never show on the screen. The
+herdr API's `pane.process_info` gives the same processes under the same rule.
 
 ## get-window [#get-window]
 
@@ -70,6 +101,11 @@ with none, the daemon answers with the window's `list-windows` entry. The
 window is resolved by the daemon either way, so a target that matches nothing
 is `window_not_found`. A client that does not answer in time is not waited on
 twice: the daemon's entry follows.
+
+Either answer has `foreground_state`, `foreground_process_group_id` and
+`foreground_processes`, as [list-windows](#list-windows) gives them with
+`foreground: true`. The daemon reads them, so they are the same with a client
+attached and with none.
 
 Params: `session` and `window` (both optional; `window` omitted means the
 focused window).
@@ -114,7 +150,9 @@ line that shows the exit status under the last output; not with
 another machine), `timeout` (with `wait`, milliseconds before the
 `timeout` error; 0 waits with no limit), and `env` (an object of variables
 to set in the process; checked as `start-agent` checks its `env`; not for a
-window on another machine, and refused from another machine), and
+window on another machine, and refused from another machine), `cols` with
+`rows` (the size in cells the caller will give the pane, at most the
+session's, so that its program starts at that size), and
 `shell_integration` (`auto` or `off`: whether the pane's bash or zsh starts
 with OSC 133 prompt marks on; omit it for `[shell] integration`; no effect on
 a window that runs a command). `new-session`

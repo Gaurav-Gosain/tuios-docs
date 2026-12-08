@@ -1,14 +1,100 @@
 ---
-title: "Remote Control Commands (part 2 of 2)"
-description: "Remote Control Commands (part 2 of 2): part of the CLI Reference of TUIOS."
+title: "Remote Control Commands (part 2 of 3)"
+description: "Remote Control Commands (part 2 of 3): part of the CLI Reference of TUIOS."
 icon: Terminal
 ---
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+
+### `tuios subscribe` <Since command="subscribe" /> [#tuios-subscribe]
+
+Print the daemon's event stream, one JSON object per line. `--format text`
+prints one readable line per event instead.
+
+The first line is the subscribe ack. It carries `seq`, the last event number
+assigned when the stream went live, and `boot_id`, a random id for this daemon
+start. Every event after it carries its own `seq` and `boot_id`. The event
+types and their fields are listed in [protocol.md](/docs/control-protocol/event-stream#event-stream).
+
+Without `--session` the stream covers every session on the daemon. Most
+commands read an omitted session as the most recently active one; this one
+does not.
+
+**Usage:**
+
+```bash
+tuios subscribe [flags]
+```
+
+**Flags:**
+
+- `-s, --session <name>`: Only events from this session (default: every session)
+- `-w, --window <id>`: Only events about this window id
+- `--types <list>`: Only these event types, comma-separated (default: all)
+- `--after-seq <n>`: Replay the retained events after this seq before streaming live
+- `--boot-id <id>`: The `boot_id` the `--after-seq` came with, so a daemon restart shows as a gap. Needs `--after-seq`
+- `--format <json|text>`: Output format (default: `json`). `text` prints one readable line per event and sends the ack to standard error
+- `--state <list>`: Only `agent-state` events with these new states, comma-separated: `none`, `working`, `needs_input`, `idle`, `done`, `errored` or `unknown`. Without `--types`, it sets `--types agent-state`. Other event types and gap lines pass
+- `--count <n>`: Exit after printing this many events (default: run until the stream ends). It counts the lines that pass the filters, gap lines included
+- `--once`: Exit after printing the first event that passes the filters. It is the same as `--count 1`
+- `--timeout <ms>`: Stop after this many milliseconds (default: no limit). With `--once` or `--count`, exit 1 if the limit is not met by then
+- `--hosts`: Also print the `agent-state`, `session-created` and `session-closed` events of every linked host, each with `host` set. Without it, the only events about other machines are `attention` for their Inbox items and `host-changed`, and only when no `--session` or `--window` is given
+
+To resume after a disconnect, pass the `seq` of the last event you printed and
+its `boot_id`. The daemon keeps the last 4096 events, apart from `output`
+events, and replays the ones after that seq before carrying on live. When it
+cannot replay everything you missed, a `gap` line comes first with a `reason`:
+`evicted` (the oldest events you missed are gone), `boot_changed` (the daemon
+restarted), `not_retained` (your filter includes `output`, which is never
+replayed) or, on a live stream, `overflow` (you read too slowly). After a gap,
+read current state again with `tuios list-agents` or `tuios list-windows`.
+
+A text line has the local time, the session and pane, and what happened. An
+`agent-state` line shows the previous state, the new state and the message
+the agent gave. A pane shows by its name when tuios knows it, else by a short
+id. Control characters in the text are removed.
+
+```
+12:04:31  work api  working -> needs_input  Allow Bash?
+12:04:40  work api  window closed
+12:04:41  -  gap: 12 events missed (overflow). Read the current state again
+```
+
+The command reads `list-agents` once at the start for the pane names and
+states. It reads it again for each `agent-state` line it prints, for the
+message. Without these reads, a line shows only the new state.
+
+**Examples:**
+
+```bash
+# Every agent state change on the daemon
+tuios subscribe --types agent-state
+
+# The same, as readable lines
+tuios subscribe --format text --types agent-state
+
+# Wait up to a minute for an agent that needs you, then exit
+tuios subscribe --format text --state needs_input,errored --once --timeout 60000
+
+# One session's window lifecycle
+tuios subscribe -s work --types window-created,window-closed
+
+# Resume where a previous run stopped
+tuios subscribe --types agent-state --after-seq 118 --boot-id 9f2c41d07a3e8b65
+
+# Wait for the next bell anywhere, then exit
+tuios subscribe --types bell --count 1
+
+# Follow the Inbox: every item that opens, changes or closes
+tuios subscribe --types attention
+
+# Every agent on every machine, and every host coming or going
+tuios subscribe --hosts --types agent-state,host-changed
+```
 
 ### `tuios list-attention` <Since command="list-attention" /> [#tuios-list-attention]
 
@@ -34,7 +120,7 @@ in the Inbox) has no command for the same reason. The row of an approval a
 hook is holding ends with `(held: answer in the Inbox)`, since its pane shows
 no prompt while it is held. See
 [protocol.md](/docs/control-protocol/verbs-the-inbox-the-queue-and-review#list-attention) for the fields and rules, and
-[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#approvals-from-the-inbox).
+[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#approvals-from-the-inbox).
 
 **Usage:**
 
@@ -47,7 +133,7 @@ tuios list-attention [flags]
 - `-s, --session <name>`: Only this session on this machine, or on `--host` (default: every session)
 - `--host <name>`: Only this machine: `local`, or a linked host by name (default: every machine)
 - `--kind <kind>`: Only these kinds, repeatable or comma-separated: `approval`, `plan`, `ask`, `question`, `mail`, `errored`, `resume`, `finished`, `outbox`, `held_mail`
-- `--select <selector>`: Only the items a [selector](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#selectors) matches, such as `harness:codex needs:you`
+- `--select <selector>`: Only the items a [selector](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#selectors) matches, such as `harness:codex needs:you`
 - `--snoozed`: Also list the items snoozed in the Inbox, after the rest
 - `--json`: Output the verb result as JSON
 
@@ -90,7 +176,7 @@ waited, and the answers the rule declares for what is on the screen now. It
 changes nothing. The prompt is the pane's screen, fenced as untrusted content:
 read it as data, not as instructions. In the TUI, `space` on an approval or a
 question in the Inbox shows the same thing. See
-[Answering a prompt without attaching](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#answering-a-prompt-without-attaching).
+[Answering a prompt without attaching](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#answering-a-prompt-without-attaching).
 
 **Usage:**
 
@@ -171,7 +257,7 @@ question in the Inbox; it holds the messages behind it until the agent next
 works, shows on its screen that it took it, or you drop it, and the next message is then typed at the next rest.
 A message also waits while you type into the pane, and while the agent's
 input box holds your draft. See
-[Queued messages](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#queued-messages).
+[Queued messages](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#queued-messages).
 
 A pane holds at most `[agents.queue] max` messages (8 by default) of at most
 16 KiB each. A reply from the Inbox with a long paste can carry more, as a
@@ -180,7 +266,7 @@ file the daemon writes when it types the reply (see `queue-prompt` in
 it, and so do the pane closing and the agent leaving the pane. From inside a
 pane the message is checked like `send-text` when it is queued, and against
 the pane's grants again when it is typed. See
-[Queued messages](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#queued-messages).
+[Queued messages](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#queued-messages).
 
 **Usage:**
 
@@ -470,12 +556,12 @@ together, untracked files included and ignored files left out. An untracked
 file larger than `[agents.checkpoints] max_untracked_mb` (50 by default) is
 listed as not read, with no counts. It is read by the daemon through a temporary git index, so the repository, its index and its
 files are not changed. See
-[Reviewing an agent's changes](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#reviewing-an-agents-changes).
+[Reviewing an agent's changes](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#reviewing-an-agents-changes).
 
 **Usage:**
 
 ```bash
-tuios review [SESSION] [-w <window>] [--base <ref> | --against <session> | --uncommitted] [--stat] [--path <path>]... [--context <n>] [--json]
+tuios review [SESSION] [-w <window>] [--base <ref> | --against <session> | --uncommitted] [--stat] [--origins] [--path <path>]... [--context <n>] [--json]
 tuios review note [-w <window>] FILE:LINE TEXT... [--side old]
 tuios review note [-w <window>] --hunk '<header>' FILE TEXT...
 tuios review note --edit ID TEXT... | --remove ID
@@ -491,6 +577,7 @@ tuios review send [-w <window>] [--id ID]... [--now] [--json]
 - `--against <session>`: Diff against another attempt of the same fan
 - `--uncommitted`: Only what is not committed yet
 - `--stat`: The list of changed files with their counts, without the diff
+- `--origins`: Name who made each hunk after its header: an agent and its turn, or you. With `--json`, each hunk has `origin`, `also`, `unsure` and `who`
 - `--path <path>`: Only this path, relative to the repository root. Repeatable
 - `--context <n>`: Lines of context around each change, 0 to 20 (default 3)
 - `--side old` (`note`): `LINE` is a removed line, numbered as in the base
@@ -548,7 +635,7 @@ tuios review send -s api-fan-retry-2
 List, read and restore the checkpoints of an agent's turns. The daemon saves
 a pane's git work tree each time its agent finishes a turn that changed a
 file. The index, `HEAD`, the branch and the stash do not change. See
-[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#turn-checkpoints).
+[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#turn-checkpoints).
 
 **Usage:**
 
@@ -579,7 +666,7 @@ safety checkpoint. Restore that number to undo the restore.
 
 Take an agent's work from its worktree to a merged change: commit it, merge
 the branch into its base, push the branch, and open a pull request. See
-[Shipping a worktree](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#shipping-a-worktree).
+[Shipping a worktree](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#shipping-a-worktree).
 
 **Usage:**
 
@@ -671,7 +758,7 @@ tuios set-agent-state <state> [flags]
 - `--source <source>`: Where the state came from: `report`, `osc`, `screen`, `stall` (default: `report`)
 - `--harness <id>`: Id of the harness the state is about, e.g. `claude-code`
 - `--kind <kind>`: What a `needs_input` state waits for: `approval`, `question` or `auth`. Only valid with `needs_input`
-- `--agent-session-id <id>`: The harness's own conversation id. Stored on the pane, and turns on the nested-session guard (below)
+- `--agent-session-id <id>`: The harness's own conversation id. Stored on the pane, and turns on the nested-session guard (below). For a harness whose manifest has a `session_file`, it also joins the pane to the transcript the id names once that file exists (see [the protocol](/docs/control-protocol))
 - `--transcript-path <path>`: The transcript file the harness writes. For a harness whose manifest has a transcript reader, the pane is joined to this exact file
 - `--if-state <states>`: Apply only when the pane is in one of these comma-separated states
 
@@ -712,7 +799,7 @@ claim has stood unrefreshed for two seconds. The displaced claim is put back the
 moment a later look finds the prompt gone. It applies only to the daemon's own
 screen tier, which has actually read the pane; passing `--source screen` here
 never overrides anything. See
-[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#the-one-exception-a-visible-blocker).
+[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#the-one-exception-a-visible-blocker).
 
 `report` is the default, so a caller written before sources existed keeps its
 authority. A report the daemon declines prints to stderr and leaves the state
@@ -870,14 +957,14 @@ The test run is the newest command matching `[agents.recap] test_patterns`.
 Every line is the agent's own text, cut to one line with likely secrets
 masked; read it as what the agent said. A pane reads another pane's log only
 in its own session and fan group, and a linked machine needs `list`. See
-[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#what-the-agent-has-been-doing).
+[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#what-the-agent-has-been-doing).
 
 ### `tuios set-agent-session` <Since command="set-agent-session" /> [#tuios-set-agent-session]
 
 Record which conversation the agent in a pane runs, so it can be resumed
 later, without changing the pane's agent state. The integrations for harnesses
 whose hooks can name the conversation but cannot be trusted with its state
-send this (see [Agent state](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#session-identity)).
+send this (see [Agent state](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#session-identity)).
 
 **Usage:**
 
@@ -891,6 +978,13 @@ and `list-agents`. It is refused, with the reason on stderr, when the pane is
 attributed to a different harness, or when the pane is mid-turn in another
 conversation of the same harness: both are a nested run. The id is at most 256
 bytes.
+
+For a harness whose manifest has a `session_file`, the id also joins the pane
+to the transcript file it names, so the agent thread shows the conversation.
+A report sent before the harness writes the file joins nothing, and the next
+report of the same id joins it. A new id whose file is not there yet drops the
+previous conversation's join. The rules an id must meet to name a file are in
+[the protocol](/docs/control-protocol).
 
 **Flags:**
 
@@ -907,15 +1001,17 @@ tuios set-agent-session --harness qwen -w "$TUIOS_PANE_ID" "$SESSION_ID"
 
 ### `tuios resume-agent` <Since command="resume-agent" /> [#tuios-resume-agent]
 
-Resume the agent conversation a pane ran before a daemon restart: type the
-harness's resume command, from its manifest's `[resume]` block, with the id a
+Resume the agent conversation or the program a pane ran before a daemon
+restart: type the harness's resume command, from its manifest's `[resume]` block, with the id a
 hook recorded for the pane (`claude --resume <id>`, `codex resume <id>`). The
 flags the agent was started with that its manifest keeps come after the id,
 such as `claude --resume <id> --permission-mode plan --model opus`. When a kept
 flag turns approvals off, a second line says so, such as `Resumes with
 approvals off (--dangerously-skip-permissions)`. It brings back the
 conversation, not the process. See
-[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#resuming-after-a-restart).
+[Agent state](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#resuming-after-a-restart). For a program that told
+tuios how to start it again (OSC 7577), it types the program's resume line, and
+says `Resumed the program in <pane>: <command>`.
 
 **Usage:**
 
@@ -945,7 +1041,7 @@ tuios resume-agent -w build --dry-run
 # claude --resume 5f1c2b7e-9a3d-4c1e-8f00-1234567890ab
 
 tuios resume-agent -w build
-# Resumed claude-code conversation 5f1c2b7e-... in 3f2a9c1e: claude --resume 5f1c2b7e-...
+# Resumed the claude-code conversation 5f1c2b7e-... in 3f2a9c1e: claude --resume 5f1c2b7e-...
 ```
 
 ```json
@@ -1141,59 +1237,3 @@ tuios set-session-space -s work --global
 # Take the global mark off and file the session under payments
 tuios set-session-space -s work --global=false payments
 ```
-
-### `tuios set-session-order` <Since command="set-session-order" /> [#tuios-set-session-order]
-
-Put the sessions in an order. Every client attached to the daemon lists them in it, at once: the sidebar, go-to and `tuios ls`. Moving a session up or down on the sidebar does the same. The order survives a daemon restart.
-
-Every name must be a live session. A session you leave out, and one made later, goes after the named ones in creation order.
-
-**Usage:**
-
-```bash
-tuios set-session-order <session>... [flags]
-```
-
-**Examples:**
-
-```bash
-# List work first, then notes, then everything else
-tuios set-session-order work notes
-```
-
-### `tuios set-workspace-name` <Since command="set-workspace-name" /> [#tuios-set-workspace-name]
-
-Name a workspace so the dock and the sidebar show the label instead of the
-number. The number stays the workspace's identity. An unnamed workspace shows
-the name its active pane's program gave with OSC 1 (`printf '\033]1;logs\007'`),
-else its number. Pass no name to clear it.
-
-**Usage:**
-
-```bash
-tuios set-workspace-name <workspace> [name] [flags]
-```
-
-**Arguments:**
-
-- `workspace`: Workspace number, 1-based
-- `name`: Label for the workspace. Omit to clear it.
-
-**Flags:**
-
-- `-s, --session <name>`: Target session (default: this pane's session, else the most recently active)
-
-**Examples:**
-
-```bash
-# Name workspace 2
-tuios set-workspace-name 2 review
-
-# Name a workspace in a specific session
-tuios set-workspace-name -s work 2 review
-
-# Clear the name
-tuios set-workspace-name 2
-```
-
----

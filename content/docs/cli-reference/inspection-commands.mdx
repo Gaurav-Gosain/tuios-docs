@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
 
 ## Inspection Commands [#inspection-commands]
 
@@ -300,6 +300,7 @@ Show one pane in this terminal, with no tuios around it.
 
 ```bash
 tuios pane-view -w <window> [flags]
+tuios pane-view --new [flags] [-- command]
 ```
 
 The pane's output goes to this terminal as it is. What you type goes to the
@@ -337,6 +338,25 @@ and when `pane-view` ends, it clears the record.
 Close the terminal to stop viewing. The pane and its session keep running.
 After a daemon restart, `pane-view` resumes on the new daemon.
 
+With `--new`, `pane-view` opens a new pane and shows it. The pane is in the
+session `rex`, unless `-s` names another. tuios makes the session when it
+does not exist. The new pane starts in `--cwd`, else in this folder. Put a
+command after `--` to run it in place of the shell.
+
+With `--new` or `--own`, the pane belongs to this terminal:
+
+- In a Rex block, `pane-view` tells Rex to run it again after Rex restarts
+  (OSC 7577). The block then shows the same pane again. tuios must be on the
+  PATH of your login shell.
+- When you close the Rex block, the pane ends at once. This is also true
+  while Rex keeps the closed block for Undo Close. When Rex stops or
+  crashes, the pane keeps running.
+- SIGUSR1 makes `pane-view` keep the pane running when its terminal closes.
+
+When `pane-view` shows a pane, it first writes the history of the pane into
+the scrollback of this terminal, up to `--history` rows. See
+[REX.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md), "tuios as the backend of Rex".
+
 Exit status:
 
 - the status of the pane's program when it exits
@@ -349,6 +369,11 @@ Exit status:
 - `-s, --session <name>`: Target session (default: this pane's session, else the most recently active)
 - `-w, --window <window>`: The pane to show, by ID or name
 - `--size follow|pane`: Whether the pane takes this terminal's size (default: follow)
+- `--new`: Open a new pane and show it. The pane belongs to this terminal
+- `--own`: The pane belongs to this terminal. It ends when you close the terminal on purpose
+- `--cwd <folder>`: With `--new`, the folder the new pane starts in (default: this folder). A `file://` URL of this machine works too, as a shell reports its folder with OSC 7
+- `--name <name>`: With `--new`, the name of the new pane
+- `--history <rows>`: The most rows of the pane's history to write first (default: 10000)
 
 **Examples:**
 
@@ -358,6 +383,44 @@ tuios pane-view -s work -w build
 
 # Keep the pane at the size the session gives it
 tuios pane-view -s work -w build --size pane
+
+# Open a new pane in the session rex and show it, as a Rex block does
+tuios pane-view --new --cwd ~/src/app
+```
+
+### `tuios rail-view` [#tuios-rail-view]
+
+Show the tuios rail alone in this terminal.
+
+**Usage:**
+
+```bash
+tuios rail-view
+```
+
+The rail shows the sessions, panes and agents of the tuios daemon on this
+machine, with their state. It draws as it does in tuios, at the full size of
+this terminal.
+
+`rail-view` does not attach. It is no client of any session, so the size of
+each pane does not change.
+
+In a Rex block, a click on a pane, an agent or a session shows that pane in
+Rex. A click on a session shows its first pane that waits for you, else its
+first pane. Rex focuses the block that shows the pane, or opens the pane in a
+new split. This needs the tuios integration for Rex. Outside Rex, a click
+does nothing. See [REX.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md), "See every agent and pane".
+
+Press q or Ctrl-C to quit.
+
+**Examples:**
+
+```bash
+# Show the rail in a narrow Rex split
+rex do tuios_rail_view
+
+# Show the rail in this terminal
+tuios rail-view
 ```
 
 ### `tuios list-windows` <Since command="list-windows" /> [#tuios-list-windows]
@@ -377,11 +440,20 @@ tuios list-windows [flags]
 - `--all`: List the panes of every session on this machine, one row each
 - `--rail`: Also list the pane the rail draws in its pane section
 - `--all-hosts`: Also list the panes of every session on each host in `[hosts]`
+- `--foreground`: Read what holds each pane's terminal: `foreground_state` (`shell`, `program` or `unknown`) and the processes in the foreground, in `--json`
 - `--text <N>`: Add the last N lines of each pane's screen, up to 200
 
 With `--all`, `--all-hosts` or `--text`, each row has `session`, `host` (for a
 pane on another machine, with `untrusted`), `workspace`, `workspace_name`,
-`window_id`, `name`, `title`, `command`, `cwd`, `focused` and `agent_state`.
+`window_id`, `name`, `title`, `command`, `cwd`, `focused` and `agent_state`,
+and `pid` and `tty` for a pane whose process runs on the listed machine.
+
+`--foreground` adds `foreground_state` to each window, with
+`foreground_process_group_id` and `foreground_processes`. `shell` is a pane
+at its prompt, `program` a pane that runs something, and `unknown` a pane the
+kernel did not answer for, which is not an idle pane. It works on a detached
+session and without shell integration. See
+[list-windows](/docs/control-protocol/verbs-windows#list-windows) for the fields.
 `--text` adds `text`, or `text_error` when the pane's text cannot be read. The
 command reads text with `capture-pane`, so the same grants apply. A pane that
 holds `read` alone lists only its own session, and the JSON has an `errors`
@@ -673,7 +745,7 @@ and `host focus` only while a client is attached.
 | `mode`                            | Always `unknown`. The input mode belongs to the attached client, which the daemon does not ask                                                                                                                                                                                                 |
 | `width`, `height`                 | The session's size in cells, as the last client sent it with its state                                                                                                                                                                                                                         |
 | `session_width`, `session_height` | The size the daemon gave the session from its clients                                                                                                                                                                                                                                          |
-| `window_size`                     | The size policy in use: `smallest`, `largest` or `latest`. It is `smallest` while a client from before the option is attached. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#session-size-with-more-than-one-client) |
+| `window_size`                     | The size policy in use: `smallest`, `largest` or `latest`. It is `smallest` while a client from before the option is attached. See [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#session-size-with-more-than-one-client) |
 | `tui_attached`                    | Whether a client is attached                                                                                                                                                                                                                                                                   |
 | `host_focus`                      | Whether the person can be looking at the session, from the focus events of the attached clients' terminals: `focused` when any client's terminal has focus, `unfocused` when every one reported losing it, `unknown` when none is attached or a terminal never reports focus                   |
 

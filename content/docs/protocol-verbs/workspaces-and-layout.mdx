@@ -6,19 +6,50 @@ icon: Braces
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+
+## `arrange` [#arrange]
+
+Change a workspace's layout by one step, worked out and written by the daemon: the layout mode, tiling, the master-stack shape, the scrolling strip, a pane's rectangle, float, snap, swap, minimize and restore. One op runs at a time per session, so two clients that change a layout at once both land. It runs the verbs it needs (layout-tree, set-layout-tree, set-layout-state, focus-window, set-window) for the caller. Fires layout-changed.
+
+| Param       | Type   | Required | Default | Description                                                                                                                                                                                                                                                                                                                            |
+| ----------- | ------ | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                                                                                                                                                                                               |
+| `workspace` | int    |          |         | The workspace. Omit it for the current one.                                                                                                                                                                                                                                                                                            |
+| `op`        | string |          |         | mode, next, tiling, rotate, equalize, master.position, master.add, master.remove, master.swap, master.ratio, scroll.left, scroll.right, scroll.width, scroll.max, scroll.consume, scroll.expel, scroll.moveLeft, scroll.moveRight, scroll.view, scroll.reveal, rect, snap, float, swap, move, split.ratio, place, minimize or restore. |
+| `mode`      | string |          |         | For mode: bsp, master-stack, scrolling or floating. For snap: left, right, top-left, top-right, bottom-left, bottom-right, full or unsnap. For master.position: the position. For move and place: the side, left, right, up or down.                                                                                                   |
+| `pane`      | string |          |         | The pane it acts on. Omit it for the focused one.                                                                                                                                                                                                                                                                                      |
+| `target`    | string |          |         | For swap, move and split.ratio: the other pane. For place: the pane asked to split, or the one focused before the new panes.                                                                                                                                                                                                           |
+| `rect`      | object |          |         | For rect: the pane's rectangle in cells, \{x, y, w, h}.                                                                                                                                                                                                                                                                                |
+| `at`        | object |          |         | For rect: where it was dropped, which snaps it at an edge.                                                                                                                                                                                                                                                                             |
+| `ratio`     | float  |          |         | For master.ratio: the masters' share.                                                                                                                                                                                                                                                                                                  |
+| `delta`     | int    |          |         | For scroll.view: cells. For restore: the nth minimized pane, 0 for all.                                                                                                                                                                                                                                                                |
+| `asked`     | bool   |          |         | For place: target and mode name the split the caller asked for.                                                                                                                                                                                                                                                                        |
+| `slot`      | object |          |         | For place: where pane tiled before it floated, \{beside, row, first, ratio}.                                                                                                                                                                                                                                                           |
+| `cols`      | int    |          |         | The caller's pane area in cells, the box with no TUI attached. Omit it for the daemon's.                                                                                                                                                                                                                                               |
+| `rows`      | int    |          |         | The caller's pane area in rows.                                                                                                                                                                                                                                                                                                        |
+
+| Result field | Type   | Description                                  |
+| ------------ | ------ | -------------------------------------------- |
+| `workspace`  | int    | The workspace changed.                       |
+| `focus`      | string | The pane the change focused, empty for none. |
+
+```json
+{"id":1,"verb":"arrange","params":{"session":"work","op":"mode","mode":"master-stack"}}
+```
 
 ## `layout-template` <Since verb="layout-template" /> [#layout-template]
 
 Save the workspace a session shows as a layout template, load one back, list them, or delete one. Templates are files of this machine (\~/.config/tuios/layouts), so every client reads one list. A load reuses the workspace's panes in order, opens the ones it lacks with their folder and name and types their command, minimizes the ones it does not name, and gives a bsp layout its split tree back. Works with no client attached.
 
-| Param     | Type   | Required | Default | Description                                                                                                              |
-| --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `action`  | string | yes      |         | What to do. One of `list`, `save`, `load` or `delete`.                                                                   |
-| `session` | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
-| `name`    | string |          |         | The layout. Needed to save, load and delete.                                                                             |
+| Param       | Type   | Required | Default | Description                                                                                                              |
+| ----------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `action`    | string | yes      |         | What to do. One of `list`, `save`, `load` or `delete`.                                                                   |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+| `name`      | string |          |         | The layout. Needed to save, load and delete.                                                                             |
+| `workspace` | int    |          |         | save: the workspace to save. The one the session shows when absent.                                                      |
 
 | Result field | Type      | Description                                                               |
 | ------------ | --------- | ------------------------------------------------------------------------- |
@@ -47,6 +78,35 @@ Save the workspace a session shows as a layout template, load one back, list the
 {"id":3,"verb":"layout-template","params":{"action":"list"}}
 ```
 
+## `layout-tree` [#layout-tree]
+
+Read a workspace's BSP tree and layout, for a client that draws the panes itself.
+
+| Param       | Type   | Required | Default | Description                                                                                                              |
+| ----------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+| `workspace` | int    |          |         | The workspace. Omit it for the current one.                                                                              |
+
+| Result field | Type      | Description                                                                                       |
+| ------------ | --------- | ------------------------------------------------------------------------------------------------- |
+| `workspace`  | int       | The workspace read.                                                                               |
+| `version`    | int       | The state version.                                                                                |
+| `tree`       | object    | root (window\_id, split\_type, split\_ratio, left, right), auto\_scheme, default\_ratio; or null. |
+| `leaves`     | object    | Leaf number to window id.                                                                         |
+| `workspaces` | object    | Window id to workspace.                                                                           |
+| `mode`       | string    | bsp, master-stack, scrolling, or empty.                                                           |
+| `tiling`     | bool      | Whether tiling is on.                                                                             |
+| `box`        | object    | x, y, w, h of the layout area.                                                                    |
+| `gap`        | int       | Cells between panes.                                                                              |
+| `master`     | object    | position, count, no\_grid, ratio, stack\_ratio, splits.                                           |
+| `scroll`     | object    | columns (windows, proportion, fixed\_width, active), viewport\_x, column\_width.                  |
+| `z`          | object    | Window id to stacking order.                                                                      |
+| `unplaced`   | \[]string | Windows no client has placed.                                                                     |
+
+```json
+{"id":1,"verb":"layout-tree","params":{"session":"work","workspace":1}}
+```
+
 ## `list-workspaces` <Since verb="list-workspaces" /> [#list-workspaces]
 
 List every workspace with its name, how many windows it holds, and which one is showing.
@@ -69,11 +129,11 @@ List every workspace with its name, how many windows it holds, and which one is 
 
 Run one tape command, or any keybinding action by the name config.toml binds it to. Prefer a verb where one exists: a verb reports what changed, this reports only that the command ran.
 
-| Param     | Type      | Required | Default | Description                                                                                                                                                                                          |
-| --------- | --------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session` | string    |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                                                             |
-| `command` | string    |          |         | Tape command name, e.g. "ToggleZoom" or "SnapLeft", or a keybinding action name, e.g. "toggle\_spotlight" (tuios keybinds list prints them). An action runs on an attached client and takes no args. |
-| `args`    | \[]string |          |         | Arguments for the command.                                                                                                                                                                           |
+| Param     | Type      | Required | Default | Description                                                                                                                                                                                                                                   |
+| --------- | --------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session` | string    |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                                                                                                      |
+| `command` | string    |          |         | Tape command name, e.g. "ToggleZoom" or "SnapLeft", or a keybinding action name, e.g. "toggle\_spotlight" (tuios keybinds list prints them). An action runs on an attached client. Only a user action (user:NAME) takes args, each key=value. |
+| `args`    | \[]string |          |         | Arguments for the command.                                                                                                                                                                                                                    |
 
 | Result field | Type   | Description                                                     |
 | ------------ | ------ | --------------------------------------------------------------- |
@@ -131,6 +191,75 @@ Turn tiling on or off, tidy the splits, and shape the master-stack layout. Needs
 
 ```json
 {"id":2,"verb":"set-layout","params":{"session":"work","master_position":"center","master_count":1}}
+```
+
+## `set-layout-state` [#set-layout-state]
+
+Set a workspace's layout mode, tiling, master-stack shape, scrolling strip, pane order and rectangles for every client. Fires layout-changed.
+
+| Param             | Type      | Required | Default | Description                                                                                                              |
+| ----------------- | --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `session`         | string    |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+| `workspace`       | int       |          |         | The workspace. Omit it for the current one.                                                                              |
+| `mode`            | string    |          |         | bsp, master-stack or scrolling.                                                                                          |
+| `tiling`          | bool      |          |         | Tiling on or off.                                                                                                        |
+| `master_ratio`    | float     |          |         | The masters' share, 0 for default.                                                                                       |
+| `stack_ratio`     | float     |          |         | The first stack pane's share, 0 for equal.                                                                               |
+| `master_splits`   | object    |          |         | masters, stack, rows, cells, as layout-tree gives them.                                                                  |
+| `master_position` | string    |          |         | Where the masters go.                                                                                                    |
+| `master_count`    | int       |          |         | How many panes are masters.                                                                                              |
+| `scroll_columns`  | array     |          |         | Columns, as layout-tree gives them.                                                                                      |
+| `viewport_x`      | int       |          |         | Strip scroll in cells; current workspace only.                                                                           |
+| `order`           | \[]string |          |         | Window ids in master-stack order.                                                                                        |
+| `windows`         | array     |          |         | Rectangles: window, x, y, width, height, floating.                                                                       |
+
+| Result field | Type | Description         |
+| ------------ | ---- | ------------------- |
+| `workspace`  | int  | The workspace set.  |
+| `changed`    | bool | Whether it changed. |
+
+```json
+{"id":1,"verb":"set-layout-state","params":{"session":"work","mode":"master-stack","tiling":true}}
+```
+
+## `set-layout-tree` [#set-layout-tree]
+
+Replace a workspace's BSP tree for every client. Leaves of other workspaces are dropped. Fires layout-changed.
+
+| Param       | Type   | Required | Default | Description                                                                                                              |
+| ----------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+| `workspace` | int    |          |         | The workspace. Omit it for the current one.                                                                              |
+| `tree`      | object |          |         | The tree as layout-tree gives it; null removes it.                                                                       |
+| `leaves`    | object |          |         | Leaf number to window id.                                                                                                |
+
+| Result field | Type | Description         |
+| ------------ | ---- | ------------------- |
+| `workspace`  | int  | The workspace set.  |
+| `changed`    | bool | Whether it changed. |
+
+```json
+{"id":1,"verb":"set-layout-tree","params":{"session":"work","workspace":1,"tree":null,"leaves":{}}}
+```
+
+## `set-workspace-accent` [#set-workspace-accent]
+
+Set the colour of a workspace's tab in the dock. Every attached client shares it, it survives a reattach, and it moves with the workspace. The tab of the workspace on screen keeps its own colours, and a \[dock.tabs] agent state colour wins over it.
+
+| Param       | Type   | Required | Default | Description                                                                                                                  |
+| ----------- | ------ | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.     |
+| `workspace` | int    | yes      |         | Workspace number to colour.                                                                                                  |
+| `accent`    | string |          |         | An ANSI colour name ("cyan", "bright blue") or a #rrggbb value, recorded verbatim. Omit or pass an empty string to clear it. |
+
+| Result field | Type   | Description                                        |
+| ------------ | ------ | -------------------------------------------------- |
+| `type`       | string | Always workspace\_accent\_set.                     |
+| `workspace`  | int    | The workspace number.                              |
+| `accent`     | string | The accent as recorded, empty when it was cleared. |
+
+```json
+{"id":1,"verb":"set-workspace-accent","params":{"session":"work","workspace":2,"accent":"green"}}
 ```
 
 ## `set-workspace-name` <Since verb="set-workspace-name" /> [#set-workspace-name]

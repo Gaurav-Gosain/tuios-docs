@@ -1,5 +1,5 @@
 {
-  "source": "tuios list-options --json at f32fbfd7faca14e5260a1d711262cb81c49f68a6",
+  "source": "tuios list-options --json at e1f9a7fafbde5893f871de29880ce16934047b82",
   "options": [
     {
       "path": "agents.acp_version",
@@ -26,6 +26,14 @@
       "max": 3600,
       "unit": "s",
       "description": "Seconds ask-human waits for your answer when the agent names no timeout. The question stays after the wait. 0 uses 120"
+    },
+    {
+      "path": "agents.askpass",
+      "section": "agents",
+      "type": "string",
+      "default": "on",
+      "accepted": ["on", "off"],
+      "description": "Whether ssh and git in a pane ask you for a passphrase in the Inbox when they have no terminal, as in an agent's command. A pane whose environment already names an SSH_ASKPASS program keeps it. The daemon reads it when it starts a pane"
     },
     {
       "path": "agents.card_preview",
@@ -62,6 +70,23 @@
       "type": "string",
       "default": "",
       "description": "The width of the agents view's list: a number of cells, such as 52, or a share of the view, such as 30%. Empty follows the screen. The < and > keys and a drag on the edge of the list change it, and the view keeps that choice."
+    },
+    {
+      "path": "agents.max_depth",
+      "section": "agents",
+      "type": "int",
+      "default": "0",
+      "min": 0,
+      "max": 8,
+      "description": "The deepest pane that a chain of agents may start. A pane that you open is at depth 0, and an agent that it starts is at depth 1. The daemon refuses a start past this depth, whatever grants the caller holds. 0 sets no cap. The daemon reads it when it starts and when the file changes."
+    },
+    {
+      "path": "agents.mermaid",
+      "section": "agents",
+      "type": "string",
+      "default": "auto",
+      "accepted": ["auto", "picture", "text"],
+      "description": "How the agents view and quick look draw a Mermaid block: picture for kitty graphics, text for box-drawing text, or auto for a picture where the terminal has kitty graphics. The header of a block switches that block."
     },
     {
       "path": "agents.name_hint",
@@ -483,6 +508,14 @@
       "description": "The hover highlight: safe skips a pane whose guest tracks the mouse, always draws it everywhere"
     },
     {
+      "path": "appearance.link_label",
+      "section": "appearance",
+      "type": "string",
+      "default": "on",
+      "accepted": ["on", "off"],
+      "description": "The label under a hovered link that shows the address and the click. Off hides the label. The underline and the click still work"
+    },
+    {
       "path": "appearance.link_opener",
       "section": "appearance",
       "type": "string",
@@ -741,6 +774,13 @@
       "description": "Lines scrolled per mouse wheel notch"
     },
     {
+      "path": "appearance.scrollback_keep_on_clear",
+      "section": "appearance",
+      "type": "bool",
+      "default": "true",
+      "description": "Keep the scrollback when a program sends ED 3, as clear does. Set false to let clear drop the scrollback. The daemon reads it when it starts"
+    },
+    {
       "path": "appearance.scrollback_lines",
       "section": "appearance",
       "type": "int",
@@ -932,6 +972,14 @@
       "default": "",
       "accepted": ["off", "theme"],
       "description": "Background under pane borders and title bars, the lines between shared-border panes and the capture marquee: off, theme, or a colour (#rrggbb, 0-255, a slot name or a role name); empty follows appearance.background"
+    },
+    {
+      "path": "appearance.window_mode_indicator",
+      "section": "appearance",
+      "type": "string",
+      "default": "bar",
+      "accepted": ["bar", "border", "tint"],
+      "description": "What shows window mode as well as the dock's mode pill: bar shows the pill alone, border draws the focused border in the pill's colour, tint dims the text of every pane"
     },
     {
       "path": "appearance.window_title_align",
@@ -1226,6 +1274,13 @@
       "description": "After a daemon restart, ask to resume each pane's agent conversation, resume it, or do neither"
     },
     {
+      "path": "daemon.resume_programs",
+      "section": "daemon",
+      "type": "bool",
+      "default": "true",
+      "description": "Let the programs in a pane say how to bring them back after a daemon restart (OSC 7577). A restore offers them as resume_agents says."
+    },
+    {
       "path": "daemon.save_seconds",
       "section": "daemon",
       "type": "int",
@@ -1258,6 +1313,27 @@
       "default": "latest",
       "accepted": ["smallest", "largest", "latest"],
       "description": "The size of a session with more than one client: the client that last had input, the smallest client, or the largest client"
+    },
+    {
+      "path": "rex.bridge",
+      "section": "daemon",
+      "type": "bool",
+      "default": "false",
+      "description": "Keep the Rex blocks that show tuios panes in step with the panes: focus, zoom, and labels with the agent state"
+    },
+    {
+      "path": "rex.list",
+      "section": "daemon",
+      "type": "bool",
+      "default": "true",
+      "description": "List the sessions and blocks of the Rex servers that tuios can reach"
+    },
+    {
+      "path": "rex.server",
+      "section": "daemon",
+      "type": "string",
+      "default": "",
+      "description": "The Rex server for rex.bridge: local, unix:///path, http://host:port or host:port. Empty uses local"
     },
     {
       "path": "debug.show_key_count",
@@ -1363,7 +1439,7 @@
       "section": "dock",
       "type": "string",
       "default": "",
-      "description": "Workspace tab template accepting {index}, {name}, {icon} and {zoom} (empty: {name}). With {index} in it, an unnamed workspace shows only its number"
+      "description": "Workspace tab template accepting {index}, {name}, {title}, {label}, {icon} and {zoom} (empty: {name}). {title} is the title of the workspace's active pane. {label} is the workspace's name, else the pane's OSC 1 name, else its {title}; a name you gave the pane beats OSC 1. With {index} in it, an unnamed workspace's {name} is empty"
     },
     {
       "path": "appearance.dock_workspace_tabs",
@@ -1484,6 +1560,68 @@
       "description": "Above this size in MiB, o on a file of another machine does not copy it here. 0 uses 4096"
     },
     {
+      "path": "files.remote.cache_mb",
+      "section": "files",
+      "type": "int",
+      "default": "4096",
+      "min": 0,
+      "max": 1048576,
+      "unit": "MiB",
+      "description": "Most MiB the cache of copies of far files holds. The oldest copies go first. 0 uses 4096"
+    },
+    {
+      "path": "files.remote.copy_here",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "Copy to this machine copies a file of another machine to a folder here"
+    },
+    {
+      "path": "files.remote.enabled",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "Let a click on a path read the file from the machine where the pane runs. Off turns every option below off"
+    },
+    {
+      "path": "files.remote.menu",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "Show the rows for another machine on the path menu"
+    },
+    {
+      "path": "files.remote.open_system",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "Open with the system app copies a file of another machine to the cache here, then opens it"
+    },
+    {
+      "path": "files.remote.preview",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "Ctrl+click on a path of another machine opens the preview"
+    },
+    {
+      "path": "files.remote.preview_ask_mb",
+      "section": "files",
+      "type": "int",
+      "default": "10",
+      "min": 0,
+      "max": 1048576,
+      "unit": "MiB",
+      "description": "Above this size in MiB, the preview of a file of another machine asks first. 0 uses 10"
+    },
+    {
+      "path": "files.remote.read_only",
+      "section": "files",
+      "type": "bool",
+      "default": "true",
+      "description": "A copy of a far file that tuios opens here is read-only. A change to the copy never goes back to the far file"
+    },
+    {
       "path": "hints.all_panes",
       "section": "hints",
       "type": "bool",
@@ -1520,6 +1658,13 @@
       "type": "bool",
       "default": "true",
       "description": "Ctrl and a label opens the URL or path. It does not open on a remote client"
+    },
+    {
+      "path": "keybindings.window_mode",
+      "section": "keybindings",
+      "type": "bool",
+      "default": "true",
+      "description": "Off: you always type into a pane, and the leader runs every action"
     },
     {
       "path": "launcher.gui_command",
@@ -1681,7 +1826,7 @@
       "default": "5",
       "min": 1,
       "max": 50,
-      "description": "Cells the pointer moves before a press is a drag and not a click. It applies to the right button, to click-to-type and to Ctrl drag"
+      "description": "Cells the pointer moves before a press is a drag and not a click: the right button, click-to-type, Ctrl drag, a pane's drop and a file drag"
     },
     {
       "path": "notifications.agent.command",
@@ -1973,28 +2118,29 @@
       "section": "pip",
       "type": "string",
       "default": "bottom-right",
-      "accepted": ["bottom-right", "bottom-left", "top-right", "top-left"],
-      "description": "Corner the picture-in-picture view goes to first. It moves to another corner when the cursor enters it"
+      "accepted": [
+        "bottom-right",
+        "bottom-left",
+        "top-right",
+        "top-left",
+        "top-center",
+        "bottom-center"
+      ],
+      "description": "Place the picture-in-picture view goes to first: a corner, or the centre of the top or bottom edge. It moves to another place when the cursor enters it"
     },
     {
       "path": "pip.height",
       "section": "pip",
-      "type": "int",
+      "type": "string",
       "default": "12",
-      "min": 3,
-      "max": 100,
-      "unit": "cells",
-      "description": "Height of the picture-in-picture view, border included, in cells"
+      "description": "Height of the picture-in-picture view, border included: cells (3 to 100) or percent of the pane area (30%)"
     },
     {
       "path": "pip.width",
       "section": "pip",
-      "type": "int",
+      "type": "string",
       "default": "40",
-      "min": 12,
-      "max": 200,
-      "unit": "cells",
-      "description": "Width of the picture-in-picture view, border included, in cells"
+      "description": "Width of the picture-in-picture view, border included: cells (12 to 200) or percent of the pane area (30%)"
     },
     {
       "path": "review.focus",
@@ -2429,7 +2575,7 @@
       "section": "sidebar",
       "type": "string",
       "default": "",
-      "description": "The terminal editor that opens a text file. If this is empty, tuios uses $EDITOR, then $VISUAL, then vi."
+      "description": "The terminal editor that opens a text file. If this is empty, tuios uses $EDITOR, then $VISUAL, then vi. {file} and {line} in the command take the file and the line, for example code -g {file}:{line}."
     },
     {
       "path": "appearance.sidebar.enabled",
@@ -2475,6 +2621,13 @@
       "description": "Draw a nerd font icon per file type in the files section"
     },
     {
+      "path": "appearance.sidebar.files_git_status",
+      "section": "sidebar",
+      "type": "bool",
+      "default": "true",
+      "description": "Mark the files that git sees as changed in the files section. A letter shows at the right of the row: M modified, A added, U untracked, D deleted, R renamed, C conflict. A folder that holds a changed file shows a dot."
+    },
+    {
       "path": "appearance.sidebar.files_style",
       "section": "sidebar",
       "type": "string",
@@ -2498,7 +2651,7 @@
       "min": 500,
       "max": 60000,
       "unit": "ms",
-      "description": "Milliseconds between the git section's looks at a directory it is showing. git runs only when the commits have moved. Raise it for a very large repository."
+      "description": "Least milliseconds between two looks of the git section at a directory it is showing. It looks when the repository's git folder changes, and with git_dirty on, after output in a pane. git runs only when the commits have moved. Raise it for a very large repository."
     },
     {
       "path": "appearance.sidebar.group_main",
@@ -2758,6 +2911,13 @@
       "type": "bool",
       "default": "false",
       "description": "Open one terminal automatically when a session starts empty"
+    },
+    {
+      "path": "startup.release_notes",
+      "section": "startup",
+      "type": "bool",
+      "default": "true",
+      "description": "Show the release notes once after tuios updates to a new version"
     },
     {
       "path": "startup.session",
