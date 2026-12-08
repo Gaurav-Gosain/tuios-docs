@@ -37,6 +37,7 @@ export const LIBRARIES: Readonly<Record<string, { dir: string }>> = {
   sketch: { dir: "sketch" },
   swatch: { dir: "swatch" },
   tml: { dir: "tml" },
+  trp: { dir: "trp" },
   vt: { dir: "vt" },
 };
 
