@@ -1,6 +1,6 @@
 ---
 title: Phones
-description: Pair a phone with tuios pair, stream panes to it, and send it Inbox items by Web Push.
+description: The tuios phone app for Android shows what your agents need and lets you answer. Pair it with tuios pair, stream panes to it, and send it Inbox items by Web Push. The app is experimental.
 icon: QrCode
 ---
 
@@ -10,21 +10,54 @@ import { Since } from '@/components/mdx/since';
 
 <Since command="pair" />
 
+tuios-mobile is the tuios app for phones, foldables and tablets, on Android first. It shows what your agents need from you, and lets you answer.
+
+<Callout type="warn" title="Experimental">
+The phone app is new. Its screens and its settings can change in a release. There is no store release yet: build the Android app from the tuios repository (see [Build the app](#build-the-app)). An iOS app comes later.
+</Callout>
+
+## The app
+
+<Shot
+  name="phone-inbox-approve"
+  alt="Two phone screens. The left one is the Inbox, with an approval card that has Deny and Allow, and a list of other agents that wait. The right one is the approve sheet, with Allow once, Always allow and Deny, and a field to tell the agent what to do instead."
+  width={1080}
+  height={1160}
+  caption="The Inbox, and the approve sheet of one approval"
+/>
+
+- **Inbox.** The first approval shows as a card with Allow and Deny. The approve sheet adds Always allow and a reply. Below the card are the other items that wait, the agents that work and the agents that failed. Search by agent, session, machine, harness or question. A pill names the machine.
+- **Agents, sessions, machines and settings.** Open an agent to read its thread. Open a session to see its panes.
+- **Panes.** A phone shows one pane at a time. A tablet or an open foldable draws the layout of the session as tiles, with the panes that wait first. A key bar shows when no hardware keyboard is there. A mouse and a trackpad work.
+- **Foldables.** The app reads the fold and keeps content off the hinge.
+- **Notifications.** A notification has Allow, Deny and a reply, also while the app is in the background. The app asks for the permission once: after you add the first computer, or when you turn notifications on.
+
+The app is a client of the tuios daemon on your computer. It connects over [TRP](/docs/trp) (`tuios://`) when the computer runs `tuios server --listen`. Otherwise it connects over SSH with `tuios stdio-proxy`.
+
+### Pane size
+
+On a phone, the app asks for the grid that fits the screen at the text size in use: about 45 columns. It holds a size lease on the pane and renews it every 10 seconds.
+
+- While no tuios client shows the session, the daemon sizes the pane to the phone.
+- While a tuios client shows the session, the pane keeps the size of that client. The phone draws it smaller, and you pan it sideways.
+- With `window_size = "latest"` in `[daemon]`, the phone counts as a client. Input on the phone gives the pane the phone's size. Input in the tuios client takes the size back.
+- On a tablet or an open foldable, the app asks for no size.
+
+When the phone leaves the pane, the lease ends and the pane goes back to the size that its clients ask for.
+
+### Other ways to use tuios on a phone
+
+- Open tuios-web in the browser on the phone. Keep tuios-web on `localhost` and reach it over Tailscale or an ssh tunnel, or start it with a password. See [Reaching it from another device](/docs/web#reaching-it-from-another-device).
+- Use [Collie](https://github.com/AltanS/collie) to talk to agents. Collie has its own pairing. It does not use `tuios pair`.
+
+## How the daemon serves a phone
+
 The tuios daemon has the parts that a phone client needs:
 
 - `tuios pair` adds a phone's ssh key with a QR code. You do not copy a key by hand.
 - `stream-pane` sends one pane to the phone as plain terminal bytes.
 - `agent-transcript` gives the phone an agent's conversation as data.
 - Web Push sends Inbox items to the phone while it sleeps.
-
-<Callout type="warn" title="The phone app is not released yet">
-The tuios phone app is not public yet. An Android app is in private testing. An iOS app comes later. `tuios pair` pairs a phone with that app. This page describes what the daemon does and how you set it up.
-</Callout>
-
-## Use tuios on a phone today
-
-- Open tuios-web in the browser on the phone. Keep tuios-web on `localhost` and reach it over Tailscale or an ssh tunnel, or start it with a password. See [Reaching it from another device](/docs/web#reaching-it-from-another-device).
-- Use [Collie](https://github.com/AltanS/collie) to talk to agents. Collie has its own pairing. It does not use `tuios pair`.
 
 ## Pair a phone
 
@@ -65,6 +98,10 @@ Compare the check code and the key with the phone. Add this key? [y/N]
 The phone must reach this machine, for example on the same Wi-Fi network or on your tailnet. tuios puts the MagicDNS name of the machine in the code when Tailscale answers, then up to three LAN addresses.
 
 The code works one time, for 5 minutes. It stops after three wrong requests. Anyone who sees the code can try to pair until the phone does, so do not show it on a shared screen.
+
+### Type an address
+
+In the app, choose **Type an address** to pair with no QR code. Give `host:port` for SSH, or `tuios://host:port` for TRP. Then add the key that the app shows to `~/.ssh/authorized_keys` on the computer, with `command="tuios stdio-proxy --as phone"`.
 
 ### What pairing changes
 
@@ -163,10 +200,24 @@ allow_insecure = false
 
 The phones and the VAPID key are in the state directory, in `push/`, with mode 600.
 
+## Build the app
+
+The app is built with [MyGo](https://github.com/Gaurav-Gosain/mygo). Its module is `cmd/tuios-mobile` in the tuios repository, and it builds outside the Go workspace:
+
+```bash
+go install github.com/Gaurav-Gosain/mygo/cmd/mygo@VERSION   # the version in cmd/tuios-mobile/go.mod
+cd cmd/tuios-mobile
+GOWORK=off mygo build -platform android/arm64 .   # writes dist/android/*.apk
+GOWORK=off mygo dev -platform android .           # runs it on the device that adb reaches
+```
+
+The [README of the app](https://github.com/Gaurav-Gosain/tuios/blob/main/cmd/tuios-mobile/README.md) has a scratch SSH server to try it, and the checks that it runs.
+
 ## Related
 
 <Cards>
   <Card title="Push Notifications" href="/docs/push-notifications" description="ntfy, Pushover and webhooks for the Inbox" />
+  <Card title="Remote over TRP" href="/docs/trp" description="The tuios:// link that the app uses" />
   <Card title="Remote Hosts" href="/docs/remote-hosts" description="Links between machines and what each may do" />
   <Card title="Agent Inbox" href="/docs/agent-inbox" description="The items a phone gets" />
   <Card title="Control Protocol" href="/docs/control-protocol" description="stream-pane, attach-presence and agent-transcript" />
