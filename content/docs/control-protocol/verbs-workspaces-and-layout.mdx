@@ -1,0 +1,81 @@
+---
+title: "Verbs: Workspaces and layout"
+description: "Verbs: Workspaces and layout: part of the Control Protocol of TUIOS."
+icon: Terminal
+---
+
+import { Since } from "@/components/mdx/since";
+
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+
+## layout-tree [#layout-tree]
+
+Read the BSP tree of a workspace. A client that draws the panes itself, such
+as a desktop app, reads the layout here, and writes it with
+`set-layout-tree`.
+
+Params: `session`, `workspace` (default: the current one).
+
+```json
+{"result": {"type": "layout_tree", "session": "work", "workspace": 1, "version": 42, "tree": {"root": {"window_id": 0, "split_type": 1, "split_ratio": 0.5, "left": {"window_id": 1, "split_type": 0, "split_ratio": 0}, "right": {"window_id": 2, "split_type": 0, "split_ratio": 0}}, "auto_scheme": 0, "default_ratio": 0.5}, "leaves": {"1": "3f2a9c1e", "2": "8b1d0c44"}, "workspaces": {"3f2a9c1e": 1, "8b1d0c44": 1}}}
+```
+
+- `tree` is `null` when the workspace has no tree. A leaf is a node with no
+  children. Its `window_id` is a number of the session.
+- `leaves` gives the window id of each leaf number.
+- `workspaces` gives the workspace of each window of the session.
+- `mode` is the layout of the workspace: `bsp`, `master-stack` or
+  `scrolling`. It is empty when no client has set one.
+- `tiling` is false when every pane floats.
+- `box` is the cells the panes are laid out in: `x`, `y`, `w` and `h`.
+- `gap` is the cells kept between panes.
+- `master` is the master-stack shape and splits the workspace holds:
+  `position`, `count`, `no_grid`, `ratio`, `stack_ratio` and `splits`. A
+  missing key means the default.
+- `scroll` is the scrolling strip: `columns`, `viewport_x` and
+  `column_width`.
+- `z` gives the place of each window of the workspace in the stacking order,
+  and `unplaced` names the windows no client has placed.
+
+The event `layout-changed` tells a subscriber when to read again.
+
+## set-layout-tree [#set-layout-tree]
+
+Replace the BSP tree of a workspace. The daemon applies the tree as it applies
+a tree from an attached client, and every attached client takes it. When the
+tree changed, `layout-changed` fires for the workspace.
+
+Params: `session`, `workspace` (default: the current one), `tree` (as
+`layout-tree` returns it, `null` to remove it), `leaves` (the window id of each
+leaf number in `tree`). The leaf numbers are the caller's own. A leaf whose
+window is gone, or named twice, is dropped.
+
+```json
+{"result": {"type": "layout_tree_set", "session": "work", "workspace": 1, "changed": true}}
+```
+
+Errors: `invalid_params` for a tree that is too large or deep, or a workspace
+out of range.
+
+## set-layout-state [#set-layout-state]
+
+Set the rest of the layout of a workspace. Every attached client lays the
+workspace out again. When something changed, `layout-changed` fires for the
+workspace. A param that is left out is not changed.
+
+Params: `session`, `workspace` (default: the current one), `mode` (`bsp`,
+`master-stack` or `scrolling`), `tiling`, `master_ratio`, `stack_ratio`,
+`master_splits`, `master_position`, `master_count`, `scroll_columns` (as
+`layout-tree` returns them), `viewport_x` (the current workspace only),
+`order` (window ids in the order the master-stack layout takes them) and
+`windows` (each `window`, `x`, `y`, `width`, `height` in the cells of the box,
+and `floating`).
+
+```json
+{"result": {"type": "layout_state_set", "session": "work", "workspace": 1, "changed": true}}
+```
+
+Errors: `invalid_params` for a mode, position, count or ratio out of range, a
+window that is not on the workspace, or a rectangle with no area.

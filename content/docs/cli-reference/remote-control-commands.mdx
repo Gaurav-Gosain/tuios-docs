@@ -1,14 +1,14 @@
 ---
-title: "Remote Control Commands (part 1 of 2)"
-description: "Remote Control Commands (part 1 of 2): part of the CLI Reference of TUIOS."
+title: "Remote Control Commands (part 1 of 3)"
+description: "Remote Control Commands (part 1 of 3): part of the CLI Reference of TUIOS."
 icon: Terminal
 ---
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
 
 ## Remote Control Commands [#remote-control-commands]
 
@@ -237,6 +237,8 @@ command that has flags of its own, or tuios reads them as its own flags:
 - `--wait`: Wait for the program to exit, print nothing, and exit with its status. A program that a signal stopped gives 128 plus the signal number
 - `--timeout <ms>`: With `--wait`: milliseconds to wait before failing (default: no limit)
 - `--shell-integration <auto|off>`: Prompt marks in this pane's bash or zsh (default: `[shell] integration`). No effect on a window that runs a command. See [Shell integration](/docs/configuration/display-mouse-and-shell#shell-integration)
+- `--rex <target>`: Run a shell of a Rex server in the window: `local`, a host on the tailnet, `host[:port]`, `http://host:port` or `unix:///path`. Not on Windows. See [Rex shells in tuios panes](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md#rex-shells-in-tuios-panes)
+- `--rex-block <id>`: With `--rex`: open this running Rex shell again, with its screen and scrollback
 
 **Output:**
 The 8-character window id and the window's name, separated by two spaces:
@@ -273,7 +275,27 @@ tuios new-window --json build
 
 # Target a specific session
 tuios new-window -s mysession dev
+
+# Run a shell of the local Rex server, and open it again after rex_detach
+tuios new-window --rex local
+tuios new-window --rex local --rex-block block:01a2...
 ```
+
+### `tuios rex` [#tuios-rex]
+
+List, open, start and close the shells of Rex servers. See [Rex sessions in tuios](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md#rex-sessions-in-tuios).
+
+```bash
+tuios rex ls                 # the Rex servers, their sessions and blocks
+tuios rex open build         # show the block labelled build in a pane, or focus its pane
+tuios rex new studio         # a new shell of the Rex server studio, in a new pane
+tuios rex close a1b2c3d4     # close a block and end its shell
+```
+
+- `ls`: Each server shows its state: `up`, `connecting` or `down`, with the reason. Each block shows its short id, its label or title, and the pane that shows it. `--json` prints the list-rex answer. `--all` also shows this machine's server when no Rex server runs here.
+- `open BLOCK`: `BLOCK` is the block id, its short id or its label. When a pane shows the block, tuios focuses that pane. `--server` picks the server when two servers have a match. `-s` sets the session of a new pane.
+- `new [SERVER]`: `SERVER` is a name from `tuios rex ls`, or any target of `new-window --rex`. The default is `local`.
+- `close BLOCK`: Rex closes the block. The pane that shows it closes too.
 
 ### `tuios popup` <Since command="popup" /> [#tuios-popup]
 
@@ -334,9 +356,9 @@ esc in window mode to close one by hand, or close it like any other pane.
 To keep shells in a box between shows, use the scratch terminal
 (`Ctrl+B g`), a small layout of panes. It comes back hidden after a daemon
 restart. See
-[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#the-scratch-terminal). To put a command in a popup
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#the-scratch-terminal). To put a command in a popup
 on a key of its own, use a `[[keybindings.command]]` entry. See
-[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#command-keys).
+[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#command-keys).
 
 **Examples:**
 
@@ -469,6 +491,12 @@ tuios xpanes -n 2 -c 'diff {}' a.txt b.txt c.txt d.txt
 Close one pane and stop its program. Name the pane by its name, its id or the
 number `list-windows` prints. It works with no client attached.
 
+The pane's program and its jobs get SIGHUP, as when a terminal closes. A
+program that saves its state on SIGHUP has one second to do it. After that
+second, tuios sends SIGKILL to the program if it still runs. A job started
+with `nohup` or `setsid` runs on. `kill-session` and `kill-server` close
+each pane the same way.
+
 **Usage:**
 
 ```bash
@@ -535,7 +563,7 @@ and every resize at its real time. It runs in the daemon until `stop`, the
 
 A recording holds everything the pane prints while it runs. Nothing is
 recorded unless you ask, the file is made readable by you only, and the keys
-typed into the pane are not recorded. See [PANE\_RECORDING.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/PANE_RECORDING.md).
+typed into the pane are not recorded. See [PANE\_RECORDING.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/PANE_RECORDING.md).
 
 **Usage:**
 
@@ -598,7 +626,7 @@ When the workspace goes, the workspaces above it move down one. See
 command needs the `admin` grant. The
 `close_workspace` action does the same from the keyboard, and the `Close` row of
 a workspace tab's right-click menu in the dock does it for that tab's workspace.
-See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#close-every-pane-on-a-workspace).
+See [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#close-every-pane-on-a-workspace).
 
 **Examples:**
 
@@ -643,7 +671,7 @@ asks with `--no-wait` and waits with `tuios wait-for agent-message`.
 - `-s, --session <name>`: Target session (default: this pane's session, else the most recently active)
 - `-w, --window <id-or-name>`: The pane asking, where a late answer is mailed (default: your own pane; none from outside every pane)
 - `-o, --option <answer>`: An answer the person can pick; give 1 to 9, each one line of at most 60 bytes
-- `--timeout <ms>`: Milliseconds to wait for the answer (default: 120000, at most one hour)
+- `--timeout <ms>`: Milliseconds to wait for the answer (default: agents.ask\_wait\_seconds, at most one hour)
 - `--no-wait`: Ask and return at once, exit `2`; the answer arrives as mail
 - `--request-id <id>`: Come back for a question already asked
 - `--json`: Output the result as JSON: `request_id`, `status`, `answer`, `answer_index`, `answered_by`, `verified_human`
@@ -673,6 +701,61 @@ tuios ask-human 'Which region?' -o us -o eu --no-wait
 
 # Come back for an answer
 tuios ask-human --request-id 9f86d081884c7d65
+```
+
+### `tuios prompt` [#tuios-prompt]
+
+Ask the person for a line of text or a choice, in the command palette of
+every client attached on this machine, and print the answer.
+
+**Usage:**
+
+```bash
+tuios prompt input [flags] <title>
+tuios prompt pick [flags] <title> (--item <id=title>... | --items <file|->)
+```
+
+The palette opens on every attached client. The first answer from any client
+wins, and the prompt closes on the others. Enter answers, and Esc cancels.
+Only the person at a client can answer. An agent, a plugin or a script cannot.
+One prompt shows at a time. Prompts work with the agent features off.
+
+`input` shows a text field. `pick` shows a list, and typing filters it by
+title. Give the rows with `--item`, as `id=title` or as a title that is its
+own id, or with `--items`, a JSON list of `{id, title, subtitle, icon}`
+from a file or from standard input (`-`). The subtitle shows on the right of
+the row, and the icon before the title.
+
+**Flags:**
+
+- `--placeholder <text>`: Text that shows in the empty field
+- `--default <text>`: For `input`, the text the field starts with
+- `-i, --item <id=title>`: For `pick`, a row. Repeat it for each row
+- `--items <file|->`: For `pick`, a JSON list of rows
+- `--multiple`: For `pick`, Tab marks more than one row
+- `--allow-other`: For `pick`, the person can send typed text that is not a row
+- `--timeout <ms>`: Milliseconds to wait for the answer (default: 120000, at most one hour)
+- `--json`: Output the result as JSON: `status`, `request_id`, `value`, `ids`, `other`, `answered_by`
+
+**Exit status:** `0` with the answer on stdout: the typed line, or the id of
+each row chosen, one per line, then any typed text. `1` when the person
+cancelled. `2` when the wait ran out. `3` when no client was attached to show
+it. `4` when another prompt was open.
+
+A plugin calls the same command. It needs the `ui` grant.
+
+**Examples:**
+
+```bash
+# Ask for a branch name
+branch=$(tuios prompt input 'Branch name?' --placeholder feature/x) || exit
+
+# Choose where to deploy
+env=$(tuios prompt pick 'Deploy to?' --item stg=Staging --item prod=Production) || exit
+
+# Rows from a program, more than one allowed
+jq -n '[{id:"a",title:"Alpha",subtitle:"first"},{id:"b",title:"Beta"}]' |
+  tuios prompt pick 'Which ones?' --items - --multiple
 ```
 
 ### `tuios run-command` <Since command="run-command" /> [#tuios-run-command]
@@ -901,21 +984,24 @@ tuios wait-for <condition> [flags]
 
 **Conditions:**
 
-| Condition          | Matches when                                                                                                                                                                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session-exists`   | The named session is present                                                                                                                                                                                                                                                                    |
-| `window-output`    | The window's content matches `--pattern`                                                                                                                                                                                                                                                        |
-| `window-exit`      | The window's shell exited                                                                                                                                                                                                                                                                       |
-| `window-idle`      | The window printed nothing for `--idle` milliseconds                                                                                                                                                                                                                                            |
-| `agent-state`      | An agent reached one of the `--until` states; without `--window`, any agent pane in the session matches; with `--any-session`, any agent pane in any session; with `--select`, any agent pane the selector matches, or with `--every` all of them                                               |
-| `agent-message`    | A message arrived. With `--window`, the first unread message in that inbox; without it, any message left in the session after the wait began                                                                                                                                                    |
-| `command-finished` | A shell that marks its commands with OSC 133 finished one. With `--window`, that pane's next command, or with `--command-seq N` the first once the pane has finished more than N (already true if it happened before the wait). Without a window, any pane in the session. Prints the exit code |
+| Condition          | Matches when                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session-exists`   | The named session is present                                                                                                                                                                                                                                                                      |
+| `window-output`    | The window's content matches `--pattern`                                                                                                                                                                                                                                                          |
+| `window-exit`      | The window's shell exited                                                                                                                                                                                                                                                                         |
+| `window-idle`      | The window printed nothing for `--idle` milliseconds                                                                                                                                                                                                                                              |
+| `agent-state`      | An agent reached one of the `--until` states; without `--window`, any agent pane in the session matches; with `--any-session`, any agent pane in any session; with `--select`, any agent pane the selector matches, or with `--every` all of them                                                 |
+| `agent-message`    | A message arrived. With `--window`, the first unread message in that inbox; without it, any message left in the session after the wait began                                                                                                                                                      |
+| `command-finished` | A shell that marks its commands with OSC 133 finished one. With `--window`, that pane's next command, or with `--command-seq N` the first once the pane has finished more than N (already true if it happened before the wait). Without a window, any pane in the session. Prints the exit code   |
+| `hold-released`    | No one holds the hold named after the condition: `tuios wait-for hold-released NAME`. It matches at once when the hold is free. See [`tuios hold`](/docs/cli-reference/daemon-mode#tuios-hold)                                                                                                    |
+| `pid`              | The process named after the condition exited: `tuios wait-for pid PID`. It matches at once when no process has the pid. Any process you can see counts, not only a child of your shell. Linux, macOS, the BSDs and Windows tell tuios when the process exits. Other platforms check once a second |
+| `file`             | The file named after the condition exists: `tuios wait-for file PATH`. With `--pattern`, a line of it matches, the line it ends in so far included. A relative path is from the current folder. The folder of the file may not exist yet. From a pane it needs the `files` grant                  |
 
 **Flags:**
 
 - `-s, --session <name>`: Target session (default: this pane's session, else the most recently active)
 - `-w, --window <id-or-name>`: Target window (default: focused; `agent-state`: any window)
-- `--pattern <regexp>`: Go regular expression (RE2), required by `window-output`
+- `--pattern <regexp>`: Go regular expression (RE2), required by `window-output`. For `file`: match it against each line
 - `--new`: For `window-output`: match only output written after the wait starts. Text already on the screen or in the scrollback does not match. A program that redraws its screen writes its text again, and that text matches
 - `--until <states>`: Agent state(s) to wait for, comma-separated, required by `agent-state`
 - `--thread <id>`: Only match a message in this thread, for `agent-message`. Pass any message id in it
@@ -923,7 +1009,7 @@ tuios wait-for <condition> [flags]
 - `--timeout <ms>`: Milliseconds to wait before giving up (default: 30000)
 - `--any-session`: For `agent-state`: watch every session on the daemon, including ones created during the wait. Takes no `--session` or `--window`, and the result names the session that matched
 - `--command-seq <N>`: For `command-finished` with `--window`: match once the pane has finished more than N commands. Read N from `list-windows --json` before starting the command
-- `--select <selector>`: For `agent-state`: watch the agent panes a [selector](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#selectors) matches, in every session, including panes that open during the wait. Takes no `--session`, `--window` or `--any-session`
+- `--select <selector>`: For `agent-state`: watch the agent panes a [selector](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#selectors) matches, in every session, including panes that open during the wait. Takes no `--session`, `--window` or `--any-session`
 - `--every`: With `--select`: wait until at least one pane matches and every matched pane is in one of the `--until` states
 - `--json`: Output result as JSON
 
@@ -1055,88 +1141,26 @@ needs `open` in the host's policy, as `new-window --host` does. `--host` takes
 no `-s` or `-w`. With `--json`, the result carries `host`, `stdout`, `stderr`,
 `exit`, `signal`, `timed_out` and `duration_ms`.
 
-### `tuios subscribe` <Since command="subscribe" /> [#tuios-subscribe]
+### `tuios bar-status` [#tuios-bar-status]
 
-Print the daemon's event stream, one JSON object per line. `--format text`
-prints one readable line per event instead.
+Print what your agents need from you as one JSON line, for a status bar. The
+line has the fields a Waybar custom module reads: `text`, `alt`, `tooltip`
+and `class`. See [STATUS\_BAR.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/STATUS_BAR.md) for Waybar and the Omarchy bar.
 
-The first line is the subscribe ack. It carries `seq`, the last event number
-assigned when the stream went live, and `boot_id`, a random id for this daemon
-start. Every event after it carries its own `seq` and `boot_id`. The event
-types and their fields are listed in [protocol.md](/docs/control-protocol/event-stream#event-stream).
-
-Without `--session` the stream covers every session on the daemon. Most
-commands read an omitted session as the most recently active one; this one
-does not.
+`class` and `alt` are the same word: `needs-you` (an approval, a question or
+a plan waits, or an agent failed), `mail`, `working`, `review` (a finished
+turn nobody looked at), `idle`, `error` (the daemon refused a call; the
+tooltip says why) or `off` (the daemon does not run). `text` is
+the count of that class, and empty for `idle` and `off`. The line also has
+`needs_you`, `mail`, `review` and `working` as numbers, and `rows`: the
+items that need you, oldest first, at most 8.
 
 **Usage:**
 
 ```bash
-tuios subscribe [flags]
+tuios bar-status [flags]
 ```
 
 **Flags:**
 
-- `-s, --session <name>`: Only events from this session (default: every session)
-- `-w, --window <id>`: Only events about this window id
-- `--types <list>`: Only these event types, comma-separated (default: all)
-- `--after-seq <n>`: Replay the retained events after this seq before streaming live
-- `--boot-id <id>`: The `boot_id` the `--after-seq` came with, so a daemon restart shows as a gap. Needs `--after-seq`
-- `--format <json|text>`: Output format (default: `json`). `text` prints one readable line per event and sends the ack to standard error
-- `--state <list>`: Only `agent-state` events with these new states, comma-separated: `none`, `working`, `needs_input`, `idle`, `done`, `errored` or `unknown`. Without `--types`, it sets `--types agent-state`. Other event types and gap lines pass
-- `--count <n>`: Exit after printing this many events (default: run until the stream ends). It counts the lines that pass the filters, gap lines included
-- `--once`: Exit after printing the first event that passes the filters. It is the same as `--count 1`
-- `--timeout <ms>`: Stop after this many milliseconds (default: no limit). With `--once` or `--count`, exit 1 if the limit is not met by then
-- `--hosts`: Also print the `agent-state`, `session-created` and `session-closed` events of every linked host, each with `host` set. Without it, the only events about other machines are `attention` for their Inbox items and `host-changed`, and only when no `--session` or `--window` is given
-
-To resume after a disconnect, pass the `seq` of the last event you printed and
-its `boot_id`. The daemon keeps the last 4096 events, apart from `output`
-events, and replays the ones after that seq before carrying on live. When it
-cannot replay everything you missed, a `gap` line comes first with a `reason`:
-`evicted` (the oldest events you missed are gone), `boot_changed` (the daemon
-restarted), `not_retained` (your filter includes `output`, which is never
-replayed) or, on a live stream, `overflow` (you read too slowly). After a gap,
-read current state again with `tuios list-agents` or `tuios list-windows`.
-
-A text line has the local time, the session and pane, and what happened. An
-`agent-state` line shows the previous state, the new state and the message
-the agent gave. A pane shows by its name when tuios knows it, else by a short
-id. Control characters in the text are removed.
-
-```
-12:04:31  work api  working -> needs_input  Allow Bash?
-12:04:40  work api  window closed
-12:04:41  -  gap: 12 events missed (overflow). Read the current state again
-```
-
-The command reads `list-agents` once at the start for the pane names and
-states. It reads it again for each `agent-state` line it prints, for the
-message. Without these reads, a line shows only the new state.
-
-**Examples:**
-
-```bash
-# Every agent state change on the daemon
-tuios subscribe --types agent-state
-
-# The same, as readable lines
-tuios subscribe --format text --types agent-state
-
-# Wait up to a minute for an agent that needs you, then exit
-tuios subscribe --format text --state needs_input,errored --once --timeout 60000
-
-# One session's window lifecycle
-tuios subscribe -s work --types window-created,window-closed
-
-# Resume where a previous run stopped
-tuios subscribe --types agent-state --after-seq 118 --boot-id 9f2c41d07a3e8b65
-
-# Wait for the next bell anywhere, then exit
-tuios subscribe --types bell --count 1
-
-# Follow the Inbox: every item that opens, changes or closes
-tuios subscribe --types attention
-
-# Every agent on every machine, and every host coming or going
-tuios subscribe --hosts --types agent-state,host-changed
-```
+- `--follow`: Print a line at the start and a new line each time the line changes. It waits on the event stream and does no work while nothing changes. When the daemon stops, it prints an `off` line and waits for a daemon to start. When the daemon refuses a call, it prints an `error` line and tries again after a pause that grows to a minute

@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
 
 ## Daemon Mode (Session Persistence) [#daemon-mode-session-persistence]
 
@@ -93,7 +93,7 @@ tuios attach --host build api  # Attach the session api on the host build
 When the session already has a client, `tuios attach` says so and names the
 `window_size` policy of the session. For example: "The session uses the size of
 the client that last had input (window\_size latest)." See
-[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#session-size-with-more-than-one-client).
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#session-size-with-more-than-one-client).
 
 With `-d`, each other client of the session detaches as this client attaches.
 The session continues to run. Each detached client exits with status 0 and
@@ -192,7 +192,7 @@ tuios switch-session build:api                     # Show the session api on the
 tuios switch-session -s work api                   # From outside tuios: switch the client that shows work
 ```
 
-See [Sessionizer](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#sessionizer) for a key that opens a project.
+See [Sessionizer](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#sessionizer) for a key that opens a project.
 
 ### `tuios ls` <Since command="ls" /> [#tuios-ls]
 
@@ -367,9 +367,9 @@ tuios display-env [-s NAME] [--json]
 - `--json`: Output as JSON, with `follow`, `own`, the Wayland `link`, the socket it points at (`target`) and the variables (`env`)
 
 The command prints an `export` line for each of `WAYLAND_DISPLAY`, `DISPLAY`
-and `XAUTHORITY` that the session has. It prints nothing when the session has
-no display to give. A shell that started before a desktop client attached
-has no display. Run this line in that shell, or add it to your shell rc:
+and `XAUTHORITY` that the session has. It prints nothing when the follow is
+off. `WAYLAND_DISPLAY` names the session's link, also before a client attaches.
+A shell that started before the follow existed has no display. Run this line in that shell, or add it to your shell rc:
 
 ```bash
 eval "$(tuios display-env 2>/dev/null)"
@@ -401,6 +401,49 @@ sleep is held off. The display can still dim and lock.
 ```bash
 tuios keep-awake agents
 tuios keep-awake
+```
+
+### `tuios hold` [#tuios-hold]
+
+Take, check and release named holds. A hold is a named lock that the daemon
+keeps for all of its sessions. Use one for shared machine state: a quiet window
+for timing runs, a shared tool that must not restart, or a pull request that a
+landing train owns.
+
+**Usage:**
+
+```bash
+tuios hold take NAME --reason TEXT [--ttl DURATION] [--json]
+tuios hold release NAME [--force] [--json]
+tuios hold check NAME [--json]
+tuios hold ls [--json]
+```
+
+**Flags:**
+
+- `--reason <text>`: For `take`: what the hold is for, at most 200 characters. Required
+- `--ttl <duration>`: For `take`: end the hold on its own after this long, such as `4h`. Required outside a pane. At most `168h`
+- `--force`: For `release`: release the hold when another holder has it. Needs the admin grant
+- `--json`: Output as JSON
+
+A hold ends when its holder releases it, when its `--ttl` ends, or when the
+holder pane closes. Every caller outside a pane counts as one holder, so a hold
+taken in one shell is released in another. A live upgrade keeps the holds. A
+daemon restart drops them.
+
+`tuios hold check NAME` exits `0` when no one holds NAME. When it is held, it
+fails with the code `held` and says who holds it, why and for how long. A take
+of a hold another holder has fails the same way. `tuios list-agents` prints the
+holds under its table.
+
+From inside a pane, `take` and `release` need the grant that
+`send-agent-message` needs. Releasing another holder's hold needs `admin`.
+
+```bash
+tuios hold take quiet-window --reason 'timing gates run' --ttl 4h
+tuios hold check quiet-window || exit 1
+tuios wait-for hold-released quiet-window --timeout 14400000
+tuios hold release quiet-window
 ```
 
 ### `tuios kill-session` <Since command="kill-session" /> [#tuios-kill-session]
@@ -449,6 +492,7 @@ with a warning.
 tuios worktree new <branch> [--repo <dir>] [--base <ref>] [--name <session>] [--agent <cli> [--prompt <text>]] [--setup <command> [--setup-async]] [--host <host> [--clone]] [--detach]
 tuios worktree ls [--repo <name>] [--group <stem>] [--host <host>] [--fast] [--json]
 tuios worktree rm [<host>:]<session> [--stash | --force] [--keep-session]
+tuios worktree unlock [<host>:]<session> [--force] [--yes] [--json]
 tuios worktree diff <session> [--stat]
 tuios worktree pull <host>:<session> [--repo <dir>] [--branch <name>] [--name <session>] [--detach] [--json]
 ```
@@ -456,12 +500,13 @@ tuios worktree pull <host>:<session> [--repo <dir>] [--branch <name>] [--name <s
 **Examples:**
 
 ```bash
-tuios worktree new feat/retry                          # A new branch from HEAD, attached
+tuios worktree new feat/retry                          # A new branch from HEAD, attached, or shown in this client from a pane
 tuios worktree new feat/retry --agent claude --detach  # Headless, running Claude Code
 tuios worktree new feat/retry --agent claude --detach --prompt 'Add a retry.'  # And give it its task
 tuios worktree new feat/retry --agent claude --setup 'pnpm i'  # Install, then start Claude Code
 tuios worktree ls                                      # Repo, branch, agent state, changes, merged
 tuios worktree rm api-feat-retry --stash               # Keep the changes in git stash
+tuios worktree unlock api-feat-retry                   # Unlock a worktree a lock holds
 ```
 
 The session is named `<repo>-<branch>`, with every slash turned into a hyphen.
@@ -479,7 +524,7 @@ the setup, the prompt is typed then, and `worktree ls` shows its
 
 An `after-new-worktree` hook runs in the new worktree before its first window
 starts, for example to copy `.env` from the main checkout. See
-[HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/HOOKS.md). When the hook fails, `worktree new` prints a warning
+[HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/HOOKS.md). When the hook fails, `worktree new` prints a warning
 and keeps the worktree and the session.
 
 `--setup` runs a shell command in the new worktree, in a window named `setup`,
@@ -498,6 +543,16 @@ slow part of the listing, and leaves those columns empty.
 discards them, and is the only option that does. The branch is never deleted.
 A session whose worktree directory was removed under it shows `gone` in the
 listing and is kept.
+
+Agents lock their worktrees with `git worktree lock`, and an agent that ends
+can leave the lock. The LOCK column of `worktree ls` shows `locked` or
+`stale lock`, and a line under the table gives each lock reason. A lock is
+stale when the pid in its reason is gone, or when the reason names no pid and
+no pane of the session works in the worktree. The rail shows the same tag on
+the worktree row, and its menu has **Unlock worktree...**.
+`worktree unlock` asks before it unlocks, and `--yes` skips the question. It
+refuses a lock that a live process holds unless you add `--force`. The rail
+asks twice for a live lock.
 
 The MERGED column of `worktree ls` shows `into <ref>` when the branch is
 merged. A branch is merged when it has commits of its own, and merging it into
@@ -813,7 +868,9 @@ tuios start-agent --protocol codex codex --name tests
 
 `--preset NAME` starts from an `[agents.presets.NAME]` entry of your config
 (see [CONFIGURATION.md](/docs/configuration)), which may name the agent,
-so `<agent>` can be left out. A flag you pass wins over the preset's. `args`,
+so `<agent>` can be left out. A preset's `cwd` is the folder the agent
+starts in when you pass no `--cwd`, `--repo` or `--clone`. A flag you pass
+wins over the preset's. `args`,
 `env` and `after_ready` are the preset's, then yours. `--grants` replaces the
 preset's grants, and a preset never gives more than you may give. The preset
 is read from this machine's config, merged by this machine's daemon, and sent
@@ -926,7 +983,7 @@ speaks only version 1 answers 1 or refuses, and the pane then speaks version
 1, starting the agent again when it has to; the first line names the version.
 In version 2 a turn ends when the agent reports it idle. `--resume` reattaches
 to a conversation the agent kept, by its session id, with `session/resume`.
-See [ACP versions](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#acp-versions).
+See [ACP versions](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#acp-versions).
 
 ```bash
 tuios agent-proto --protocol acp -- opencode acp
@@ -1000,6 +1057,10 @@ may start a new daemon as soon as it returns:
 ```bash
 tuios kill-server && tuios start-server   # safe: no race
 ```
+
+Each pane closes as with `close-window`. All panes get their second at the
+same time, so a program that ignores SIGHUP makes the command take one second
+more.
 
 The daemon unlinks its socket last, after the final saves, and that unlink is
 what this command waits for. A refused connection is not the same signal: the
@@ -1085,7 +1146,7 @@ from the version notice, from the Daemon tab of the settings and from the
 rail's menu for this machine. It then starts again in the same session.
 Other attached clients wait up to 15 seconds for the new daemon and attach
 to their session again. See
-[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces#restart-the-daemon).
+[KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#restart-the-daemon).
 
 `--expect DIGEST` refuses the restart unless the plan has that digest. The
 app passes the digest of the plan the person agreed to, so a program that
@@ -1138,7 +1199,7 @@ tuios daemon [flags]
 
 macOS only. Write a small app, TUIOS Daemon, that starts the daemon. Panes of
 a daemon that the app started keep local network access after the terminal
-quits. See [Local Network Access on macOS](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#local-network-access-on-macos).
+quits. See [Local Network Access on macOS](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#local-network-access-on-macos).
 
 **Usage:**
 
@@ -1163,7 +1224,7 @@ When the app is installed, each new daemon starts through it. Set
 Install the daemon as a service of your user: a systemd user unit on Linux, a
 launchd agent on macOS, a Task Scheduler task on Windows. The service starts
 the daemon at boot (Linux, with linger on) or at login, and again after a
-crash. See [Running the Daemon as a Service](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#running-the-daemon-as-a-service).
+crash. See [Running the Daemon as a Service](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#running-the-daemon-as-a-service).
 
 **Usage:**
 
@@ -1215,30 +1276,30 @@ tuios daemon upgrade --binary ~/.local/bin/tuios --or-restart   # live where it 
 **Output:**
 
 ```
-Checking /usr/local/bin/tuios (v0.10.1) accepts this daemon's state (handoff v3)... ok
+Checking /usr/local/bin/tuios (v0.10.1) accepts this daemon's state (handoff v4)... ok
 Paused 4 panes, saved their screens (34.3 KB).
 Starting v0.10.1 in place (pid 8615 kept)...
 Upgraded in 0.06 s. 4 panes and their programs kept.
 ```
 
-With attached clients the last line adds how many the upgrade dropped, such as ` 2 attached clients were dropped; tuios clients on this machine reattach by themselves.` `--json` prints one object with `action`, `pid`, `from`, `to`, `binary`, `panes`, `clients`, `seconds`, `fallback`, `recovered`, `instance` and `handoff`, the measurements of the handoff in the shape of `hello`'s `upgrade` field (see [protocol.md](/docs/control-protocol/verbs-discovery#hello)). `action` is what happened: `upgraded` live, `restarted` or `started` by `--or-restart`, `fallback` to the old binary (also after a recovery by the keeper), `refused` with nothing changed, or `failed`. `reason` says why the daemon was not upgraded live, and `unconfirmed` is set when that was the person not answering Yes in the dialog. `error` holds the failure when the command fails. The object is printed on a failure too, and the error goes to stderr.
+With attached clients the last line adds how many the upgrade dropped, such as ` 2 attached clients were dropped; tuios clients on this machine reattach by themselves.` `--json` prints one object with `action`, `pid`, `from`, `to`, `binary`, `panes`, `clients`, `seconds`, `fallback`, `recovered`, `instance` and `handoff`, the measurements of the handoff in the shape of `hello`'s `upgrade` field (see [protocol.md](/docs/control-protocol/verbs-discovery#hello)). `action` is what happened: `upgraded` live, `restarted` or `started` by `--or-restart`, `fallback` to the old binary (also after a recovery by the keeper), `refused` with nothing changed, or `failed`. `reason` says why the daemon was not upgraded live, and `unconfirmed` is set when that was the person not answering Yes in the dialog. `code` is the daemon's error code for a refusal, such as `upgrade_not_answered` when nobody answered the dialog in time. `error` holds the failure when the command fails. The object is printed on a failure too, and the error goes to stderr.
 
 **How it runs:**
 
-1. The binary is run once as `<binary> daemon handoff-accepts`, before anything pauses. A binary that does not run, or reads another handoff version, is refused and nothing changes. A tuios from before live upgrades fails this check. Before that run, the command and the daemon refuse a binary owned by neither you nor root, or one its group or others can write. The daemon runs and execs the very file it checked, so renaming a folder on the path afterwards cannot put another file in its place. On Linux it runs the open file. On macOS and other systems it runs a private copy of the file in its own state folder. A script, such as a wrapper, still runs by its path. A binary you cannot read, only run, runs by its path on macOS. For these two, keep the binary in folders no other user can write.
+1. The binary is run once as `<binary> daemon handoff-accepts`, before anything pauses. A binary that does not run, or does not read the handoff version the daemon writes (`hello`'s `handoff`), is refused and nothing changes. A tuios from before live upgrades fails this check, and so does a tuios that reads only an older handoff version than the daemon writes. A newer tuios reads the older versions, so an older daemon can always be upgraded to it. Before that run, the command and the daemon refuse a binary owned by neither you nor root, or one its group or others can write. The daemon runs and execs the very file it checked, so renaming a folder on the path afterwards cannot put another file in its place. On Linux it runs the open file. On macOS and other systems it runs a private copy of the file in its own state folder. A script, such as a wrapper, still runs by its path. A binary you cannot read, only run, runs by its path on macOS. For these two, keep the binary in folders no other user can write.
 2. The daemon pauses every pane and writes its state down. A chatty program blocks in `write()` for the pause and loses nothing; 60 busy panes with 1000 rows of history each pause for about 0.3 s.
 3. Attached clients are told and dropped, and the daemon execs the new binary, which takes the panes over. Calls made during the swap wait in the socket's backlog and the new image answers them.
 
-**What is kept:** sessions and windows as they stand; each pane's screen, the alternate screen with the main one under it, terminal modes (bracketed paste, mouse, kitty keyboard flags), titles and the title stack; the last 1000 rows of history per pane (deeper history is not carried); the folder and branch the shell reported; OSC 133 marks and command history; program status (OSC 7501) and agent state; pane tokens, so `TUIOS_PANE_TOKEN` keeps verifying; agent mailboxes; exit statuses, including a pane that exits during the upgrade; and the event stream's boot id and numbering, so `subscribe`, `stream-pane` and `pane-view` resume.
+**What is kept:** sessions and windows as they stand; each pane's screen, the alternate screen with the main one under it, terminal modes (bracketed paste, mouse, kitty keyboard flags), titles and the title stack; the last 1000 rows of history per pane (deeper history is not carried); the folder and branch the shell reported; OSC 133 marks and command history; program status (OSC 7501) and agent state; pane tokens, so `TUIOS_PANE_TOKEN` keeps verifying; agent mailboxes; exit statuses, including a pane that exits during the upgrade; the event stream's boot id and numbering, so `subscribe`, `stream-pane` and `pane-view` resume; a window's `close_on_exit`, and a popup or a plugin's pane closing when its program exits, including a program that exits during the upgrade; where a session goes when its workspace empties (`xpanes`' return and the trail of workspaces it showed); the colours the last client told the panes to report (OSC 10, 11 and 4), for a session with no client attached; which plugin opened a pane, the protocol of a `start-agent --protocol` pane, which pane opened another (the typing rule with the agent features off), and the session a moved window came from, so a hook naming that session still reaches it.
 
 **What ends:**
 
 - Attached clients are dropped. A tuios client on this machine waits up to 15 seconds for the new image, attaches to its session again by itself, and says `The daemon was upgraded. tuios reattached.` When the new image is a newer build than the client's, the client runs it instead: it starts the binary the upgrade named as `tuios attach <session>` in the same process and terminal, with the flags it was started with, and says `The daemon was upgraded to <version>. This window runs it too.` `daemon.client_follows_upgrade = false` keeps the old client. When the new image speaks another wire protocol than the client's build, the client finds it at the handshake, before it attaches, and prints `The daemon is being upgraded to <version>. Your programs are still running. Run 'tuios attach <session>' to continue.` and exits 0. It prints the same when no new image takes the session back within the wait, and so does a client attached to another machine's session. SSH and web clients say to connect again. A client from a build without live upgrades reports the daemon as lost. `tuios pane-view` reconnects on its own.
 - A JSON verb call that was running or waiting (`wait-for`, a waiting popup, `ask-agent`) ends with `daemon_upgrading`. Call it again; the new image answers.
 - Size leases end with their connection. Plugins and links to other machines are stopped and started again by the new image, and links redial.
-- A pane's `close_on_exit` is not carried: after the upgrade, a window whose program exits with no client attached stays open.
+- Prompts waiting in `queue-prompt`'s queue, each agent pane's activity (`agent-activity`), paste buffers (`list-buffers`), which Inbox question an outbound `ship` call waits on, and the daemon's agent bookkeeping (which source owns a pane's agent state, its harness's pid, subagents, turns) are memory only and are not carried. The agent bookkeeping is learned again from the next detection pass or hook.
 
-**Refusals:** the command exits 1 with `upgrade_refused` and nothing changes when the daemon runs on Windows, is embedded in another program (`tuios-web`, the SSH server), holds panes hosted here for another machine or a window whose process runs on another machine, is running a `tuios fan verify` check, or is running a popup with `capture_stdout`. A second upgrade while one runs is refused as `busy`. Run from inside a pane, the upgrade waits for the person: every attached client shows a dialog with the binary's full path, its version, and the pane that asked by its title, id and session. No is the default, and only a key pressed at a client answers it: Down or Right moves to Yes, any other key, Tab included, moves back to No, and Enter chooses. The first answer closes the dialog on the other clients. No, Esc, 60 seconds without an answer, no client attached that shows the dialog (a view-only client, a `gui-bridge` renderer and a client too old for the dialog do not), or the agent features turned off refuses it with `forbidden` and `daemon-upgrade is for the person`, followed by which of these it was and what to do, and nothing changes. A plugin is refused the same way without a dialog. A daemon from before live upgrades answers `unknown_verb`, and the command says to restart it with `tuios restart-server`, which stops every program in every pane. On Windows, `tuios restart-server` is the way to move to another build.
+**Refusals:** the command exits 1 with `upgrade_refused` and nothing changes when the daemon runs on Windows, is embedded in another program (`tuios-web`, the SSH server), is `tuios-server`, holds panes hosted here for another machine or a window whose process runs on another machine, is running a `tuios fan verify` check, or is running a popup with `capture_stdout`. A second upgrade while one runs is refused as `busy`. Run from inside a pane, the upgrade waits for the person: every attached client shows a dialog with the binary's full path, its version, and the pane that asked by its title, id and session. No is the default, and only a key pressed at a client answers it: Down or Right moves to Yes, any other key, Tab included, moves back to No, and Enter chooses. The first answer closes the dialog on the other clients. 60 seconds without an answer refuses it with `upgrade_not_answered`, and the command says to run it again and choose Yes, or to run it from a terminal outside tuios. No, Esc, no client attached that shows the dialog (a view-only client, a `gui-bridge` renderer and a client too old for the dialog do not), or the agent features turned off refuses it with `forbidden`. Each refusal says `daemon-upgrade is for the person`, followed by which of these it was and what to do, and nothing changes. A plugin is refused the same way without a dialog. A daemon from before live upgrades answers `unknown_verb`, and the command says to restart it with `tuios restart-server`, which stops every program in every pane. On Windows, `tuios restart-server` is the way to move to another build.
 
 **With `--or-restart`:** an upgrade that cannot start is a restart instead. That covers a daemon from before live upgrades, a refusal, a binary that fails the preflight, a daemon that speaks another control protocol, and Windows. The command prints `Not upgraded live: <reason>.`, then runs `<binary> kill-server`, which saves every session, and `<binary> start-server`, which restores them with their layout and new shells. Both run on the server the command runs on. Before it stops anything it checks that the binary runs at all, so a binary that is not a tuios stops nothing. It runs the binary by its path three times, and before each run it checks that the path still names the file it checked, so a file put there in between is never run. It reports `restarted` or `started` only once a daemon answers after `start-server`, and for a restart only when that daemon is not the old one; otherwise the command fails and says which. With no daemon running, it starts one with the binary and reports `started`. A daemon that went back to its old binary (below) is never restarted: every program in it still runs, and the command fails so the reason can be read in `tuios logs`. Nor is a binary owned by neither you nor root, or one its group or others can write: the command checks that before it runs the file at all, reports `refused`, and neither restarts a daemon nor starts one. Nor is a running daemon when the command runs in a pane (`TUIOS_PANE_ID` is set), whatever stopped the live upgrade: the restart's `kill-server` would end that pane and the command in it before `start-server` ran, and leave no daemon. The command reports `refused`, says the daemon was not restarted, and exits 1. When the refusal was the dialog's, because no Yes came, `unconfirmed` is set too. `scripts/install.sh`, `tuios hosts sync --restart` and `just restart` move the daemon this way.
 
@@ -1246,7 +1307,7 @@ With attached clients the last line adds how many the upgrade dropped, such as `
 
 **Crash of the new binary:** before any pane pauses, the daemon starts a keeper, `tuios.prev daemon handoff-keeper`, that holds a copy of every pane's terminal, the sockets and the start lock until the new image is up, then exits. If the new image dies first (a crash, the out-of-memory killer, `SIGKILL`), the keeper runs `tuios.prev` in its own place, which takes the panes back: every program keeps running with the same pid, and the daemon comes back under the keeper's pid. The command says the new binary died before it was up and names both pids, and `--json` has `recovered` and `fallback` set; it exits 1. The daemon brought back this way is not the parent of the programs it took back: it still learns when one ends, with its exit status on macOS and without it (`-1`) on Linux. If the new image had already started reading the panes when it died, what it read is lost from their screens. A daemon stopped on purpose (`kill-server`) during the upgrade is not brought back.
 
-The design is in [design/live-handoff.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/design/live-handoff.md). What each kind of restart keeps is in [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/SESSIONS.md#what-survives).
+The design is in [design/live-handoff.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/design/live-handoff.md). What each kind of restart keeps is in [SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#what-survives).
 
 ### Workflow Example [#workflow-example]
 

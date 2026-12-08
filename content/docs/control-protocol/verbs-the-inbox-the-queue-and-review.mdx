@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
 
 ## review-diff [#review-diff]
 
@@ -22,7 +22,7 @@ index, so its index, its files and what the agent staged are not changed.
 An untracked file larger than `[agents.checkpoints] max_untracked_mb` is left
 out of the tree and never read; it is listed with status `U`, `skipped` true
 and no counts or hunks. Every git call of one diff together is bounded at 10 seconds (`git_failed`
-past it). [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#reviewing-an-agents-changes) has the
+past it). [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#reviewing-an-agents-changes) has the
 whole contract.
 
 Params: `session`, `window`, `base` (a ref; omit for the worktree's recorded
@@ -33,6 +33,14 @@ session of the same fan: the two attempts diffed with each other; not with
 to 20, default 3), `index` (`unstaged` or `staged`; see below). A `base` that does not resolve, or reads as an option, is
 `invalid_params`, and so is an `against` that is not another attempt of the
 fan. A named or recorded base is taken through its merge base with `HEAD`.
+
+`dir`, a folder on this machine, takes the place of `session` and `window`:
+the diff is of the repository that holds it. It has no `notes`, and its
+`session` and `window` are empty. It takes no `against` and no `index`. The
+Files view reads its git marks this way. Only a caller on this machine may
+give `dir`. A link is `forbidden`, and so is a pane without `admin`, which
+names a pane of its session instead. A folder in no repository is
+`not_repo`.
 
 ```json
 {"verb": "review-diff", "params": {"session": "api-fan-retry-2"}}
@@ -135,6 +143,49 @@ It is the person's tool: refused on a restricted connection, `admin` for a
 pane, `write` over a link. A `human_nonce` that is given must be live. The
 review overlay calls it with the keys `a`, `d`, `A`, `D` and `z`.
 
+## review-revert [#review-revert]
+
+Take one hunk of a pane's diff against its base out of the working file, so
+the file has the base's lines there again, and put it back. Only the working
+file changes. The index does not change. One call runs at a time in a
+worktree, as for `review-stage`.
+
+Params: `session`, `window` (as for `review-diff`), `action` (`revert` or
+`undo`), `path` (relative to the repository root), `hunk` (a header exactly
+as `review-diff` returned it), `sum` (the digest of the hunk's lines),
+`base` and `uncommitted` (as the diff was read), `context` (the context of
+that diff, default 3), `id` (for `undo`), `human_nonce`.
+
+- `revert` reads the diff of `path` again. The hunk must be there with the
+  same lines, or the call is `hunk_changed`. `sum` is the first 8 bytes, in
+  hex, of the SHA-256 of one line per hunk line: its `op`, `old`, `new`,
+  `no_newline` and `text`, joined by spaces. The hunk reversed is applied to
+  the working file with `git apply`. The only hunk of a new file deletes the
+  file. A hunk of a deleted file makes it again. A rename, a binary file and
+  a file past the diff caps are `whole_file_only`. A hunk with a line of an
+  agent that works now is `agent_writing`: a revert would race its next
+  edit.
+- The result has `id` and `lines`, the count of added and removed lines.
+  The daemon keeps the patch under `id` while it runs, the newest 64.
+- `undo` takes `id` and applies the patch forward again. It is
+  `revert_changed` when the file changed around the hunk since, or when the
+  daemon no longer keeps the patch. `git apply` writes all of a patch or
+  none of it, so a refusal writes nothing.
+
+```json
+{"verb": "review-revert", "params": {"action": "revert", "session": "work",
+ "path": "list.txt", "hunk": "@@ -8,5 +8,7 @@ seven", "sum": "3f2a9c01b7d4e865"}}
+```
+
+```json
+{"result": {"type": "review_revert", "session": "work", "window": "ee773ef6-...",
+ "worktree": "/src/repo", "path": "list.txt", "action": "revert",
+ "id": "K7QW2M4XR9TB", "lines": 2}}
+```
+
+It is the person's tool, as `review-stage` is. The review overlay calls it
+with the keys `X` and `z`.
+
 ## review-note [#review-note]
 
 Keep the notes on a pane's changes. They are held by the daemon per worktree
@@ -151,6 +202,12 @@ Params: `action` (required: `add`, `edit`, `remove`, `list`, `clear`),
   file, new side), or `hunk`, a hunk header, for a note on the whole hunk;
   `text`.
 - `edit`: `id`, `text`. The note becomes the caller's and unsent again.
+- `to`, on `add` and `edit`: who the note goes to. Give the name or id of
+  an agent pane of the same session whose directory is in the same worktree,
+  or `person` to keep the note for the person. Any other value is
+  `invalid_params`. Omit it on `add` for the pane the notes are for, and on
+  `edit` to keep the receiver. A pane without `admin` may name only a
+  receiver it could type into.
 - `remove`: `id`. `clear`: every note the caller may remove; `kept` in the
   result counts the ones left because the caller may not change them.
 - `human_nonce`: with a live nonce the note is the person's (`by: human`). A
@@ -168,8 +225,9 @@ Params: `action` (required: `add`, `edit`, `remove`, `list`, `clear`),
 
 A note carries `id`, `path`, `side`, `line`, `quote` or `hunk_header`,
 `text`, `by` (`human`, a pane's window id, `shell`, or `link:HOST`), `at`,
-`sent_at` once sent, and `outdated` when its line could not be found again.
-Notes are listed by path, then line.
+`sent_at` once sent, `to` when it goes to another agent pane (its window
+id) or stays with the person (`person`), and `outdated` when its line could
+not be found again. Notes are listed by path, then line.
 
 Who may change a note: the person any note, a pane or a linked machine only
 the notes it wrote, a caller outside every pane every note but the person's.
@@ -182,12 +240,15 @@ report channel is `forbidden`.
 
 ## send-review [#send-review]
 
-Send a pane's unsent notes, or the ones `ids` names (sent or not), to its
-agent as one message through the delivery queue (see
-[The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue)). The pane must run an agent
-(`invalid_params` otherwise). The notes are marked `sent_at` when queued.
+Send a pane's unsent notes, or the ones `ids` names (sent or not), through the
+delivery queue (see [The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue)). Each agent
+gets its own notes as one message: the pane's agent, and each agent pane a
+note's `to` names. A note to the person is never sent, and `ids` naming one
+is `invalid_params`. The pane must run an agent (`invalid_params`
+otherwise). The notes are marked `sent_at` when queued.
 
-Params: `session`, `window`, `ids`, `now` (send only when the agent is at
+Params: `session`, `window`, `ids`, `to` (only the notes to this agent pane,
+by name or id), `now` (send only when the agent is at
 rest with nothing queued: `not_ready` for a busy one, `agent_blocked` for one
 on `needs_input`, and nothing is queued), `human_nonce`.
 
@@ -197,8 +258,17 @@ on `needs_input`, and nothing is queued), `human_nonce`.
 
 ```json
 {"result": {"type": "review_sent", "session": "work", "window": "4be1c09a-...", "notes": 2, "ids": ["n3", "n4"],
- "queued_id": "q7", "position": 1, "queued": 1, "delivering": true}}
+ "queued_id": "q7", "position": 1, "queued": 1, "delivering": true,
+ "messages": [{"window": "4be1c09a-...", "agent": "claude", "notes": 2, "ids": ["n3", "n4"],
+  "queued_id": "q7", "position": 1, "queued": 1, "delivering": true}]}}
 ```
+
+`messages` has one entry for each agent the notes went to. `queued_id`,
+`position`, `queued` and `delivering` at the top are the first message's.
+A receiver other than `window` is held to the same typing rule as `window`.
+A receiver that is gone, refuses, or is not ready under `now` has its notes
+withheld, and the others are sent. When only one agent was to get notes and
+none were sent, the call fails with that agent's error.
 
 The message reads "Review notes on your changes (vs BASE), from SENDER:",
 then one numbered entry per note (`path:line`, `on "quote"` cut to 120
@@ -231,7 +301,7 @@ message is typed. Over a link it needs `write`.
 The checkpoints of a pane, oldest first. A checkpoint is the pane's git work
 tree saved as a commit under `refs/tuios/checkpoints/<window id>/<n>`: when
 its agent finishes a turn that changed a file, and before each restore. See
-[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#turn-checkpoints) for when one is taken.
+[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#turn-checkpoints) for when one is taken.
 The repository is found as for `review-diff`: none is `not_repo`, and so is a
 pane whose process runs on another machine.
 
@@ -327,7 +397,7 @@ not, as `review-note` adds notes. Over a link it needs `write`.
 
 List the Inbox: everything waiting for the person, in every session on this
 daemon and on every linked host it follows (see [Following linked
-hosts](#following-linked-hosts)). Each item is one of these kinds, and the list
+hosts](/docs/control-protocol/verbs-input-and-output#following-linked-hosts)). Each item is one of these kinds, and the list
 is grouped in this order, oldest first inside each group:
 
 | Kind       | Opens when                                                                                                                                                                                                                                          | Closes when                                                                                                                                 |
@@ -701,7 +771,7 @@ for as long as the hold runs, and the Inbox shows the keys that answer it.
 The person answers from that line, so it has to be the whole request. The hook
 only asks for a call whose effect one argument decides and whose line shows
 that argument in full (see
-[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#approvals-from-the-inbox)). The
+[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#approvals-from-the-inbox)). The
 daemon checks again: a `summary` the Inbox could not show as it is, because it
 is longer than 160 bytes, has a control or format character (a bidi override,
 a zero width space), a newline, tab or doubled space, or text the Inbox would
@@ -805,7 +875,7 @@ rules, and plans.
 `[agents.approvals.risk]`: the shipped ones (recursive delete, force push, hard
 reset, clean, discard changes, pipe to shell, sudo, disk, wide permissions,
 database, infrastructure, outside the worktree) unless `builtin = false`, and
-the person's own. See [Risk rules](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/AGENT_STATE.md#risk-rules) for what each one
+the person's own. See [Risk rules](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#risk-rules) for what each one
 matches. They run on a held call's `tool` and `target` when the hook names
 them, else on its `summary`, and on the line of every `approval` item nobody
 holds (tuios's own hooks report `approve <Tool>: <what>`, which is read as that
@@ -832,7 +902,11 @@ starts with `*** Begin Patch`. A daemon that
 read no config file uses the shipped rules.
 
 - `reply-approval` with `once` or `always` on an item with `risk` must carry
-  `risk_ack` naming exactly those rules, in any order. Otherwise the call is
+  `risk_ack` naming exactly those rules, in any order. The allow matches the
+  rules again on the held call first: a rule that matches now and did not
+  when the hold opened, such as `outside the worktree` for a path that
+  became a link to another folder while it was held, is added to the item's
+  `risk` and must be in `risk_ack` too. Otherwise the call is
   refused with `risk_unacknowledged` (the hint's `accepted` lists the rules),
   nothing is answered and the hold runs on. A deny needs none.
 - `respond` holds its allowing answers to the same rule, against the risk of
@@ -865,6 +939,73 @@ While the hold runs the pane's item is of kind `plan`, with `plan_lines` and
   `message` reaches the model.
 - `get-approval` serves the text while the hold runs.
 
+**Edits.** An Edit, MultiEdit or Write is decided by what it writes, not by
+its path, so `request-approval` holds one only with its whole body in `edit`:
+
+```json
+{"tool": "Edit", "path": "/w/notes.txt", "hunks": [{"old": "retries = 3\n", "new": "retries = 5\n", "replace_all": false}]}
+```
+
+A MultiEdit has one hunk per edit, in order. A Write is one hunk whose `old`
+is empty and whose `new` is the whole content. `kind` stays `approval`. The
+daemon refuses the request with `invalid_params`, and holds nothing, when:
+
+- the body is over 32 KiB, counted over `path` and every `old` and `new`,
+  or has more than 256 hunks;
+- `path` is not absolute: the digest does not hold the folder a relative path
+  is read from, so the same body would name two files in two panes;
+- a string is not valid UTF-8, or has a character other than a printable one,
+  a tab or a newline (a carriage return, an escape, a bidi override, a zero
+  width space, a character that draws as a blank such as U+3164, more than 4
+  combining marks on one character, and U+FFFD are all refused), or `path`
+  has a tab or newline;
+- `tool` is not Edit, MultiEdit or Write, it has no hunk, an Edit or a Write
+  has more than one, a MultiEdit hunk has both `old` and `new` empty, or a
+  Write's hunk has `old` text or `replace_all`;
+- `tool` and `target` are not the body's `tool` and `path`, or `summary` is
+  not `approve <tool>: <path>`;
+- it comes with `kind: plan`;
+- or the request is for a file tool, by `tool` or by the tool its `summary`
+  names, and carries no `edit`. A file tool is never held to be allowed from
+  its path.
+
+`always` is never offered for an edit: it is dropped from `options`, with
+`always_scope`. While the hold runs the item carries `held_edit: true` and
+`edit_lines` (the lines of every `old` and `new` together, each without a
+final newline), and `get-approval` serves `edit` and `edit_sha`. The item
+never carries `edit_sha`, and an `edit_unreviewed` refusal does not name it,
+so an allow needs a fetch of the body. The hold
+keeps its own copy of the body. A newer request for the pane ends the hold as
+`superseded`, and `get-approval` on the new hold serves the new body's
+`edit_sha`.
+
+`edit_sha` is the SHA-256, in lower-case hex, of this encoding of the body:
+the bytes `tuios-edit-v1` and a newline, then each field as a netstring,
+`<decimal byte length>:<bytes>,`, in this order: `tool`, `path`, the number
+of hunks in decimal, then for each hunk `old`, `new`, and `replace_all` as
+`1` or `0`. For the body above:
+
+```
+printf 'tuios-edit-v1\n4:Edit,12:/w/notes.txt,1:1,12:retries = 3\n,12:retries = 5\n,1:0,' | shasum -a 256
+149e5495724a4cfda0fad28eef42d013e20dbfc5bc0ae41948000a685f3f830a  -
+```
+
+- `reply-approval` with `once` on an edit must carry `edit_sha`, the digest
+  of the body that was shown. Without it, or with another body's, the call is
+  refused with `edit_unreviewed`, nothing is answered and the hold runs on. A deny needs none.
+  A risky path still needs `risk_ack` as well: the risk rules read the edit's
+  `path` as they read any file tool's.
+- A client that draws no diff offers no allow on an item with `held_edit`. The
+  TUI says "Review this edit in the pane" and offers reject and the pane.
+- The Claude Code hook keeps an edit in the pane, as before, when its body
+  would be refused above, when `tool_input` has a field the body does not
+  show, and for NotebookEdit always.
+- The digest names the request the harness made, not the bytes it writes.
+  Claude Code applies the edit itself, and may for example match quotes
+  loosely or keep a file's line endings, so the file can differ from the body
+  in such details. Another PermissionRequest hook of the person's own can also
+  answer first, with input of its own, which tuios does not see.
+
 **Deny reasons.** `deny_message: true` on `request-approval` says the harness
 passes a deny's reason to its model (Claude Code, opencode, Kilo), and the item
 carries it so the Inbox offers to type one. The reason itself is
@@ -874,13 +1015,18 @@ carries it so the Inbox offers to type one. The reason itself is
 names the call as; longer is `invalid_params`.
 
 Wire compatibility: every field is additive. A hook sends `kind`, `plan`,
-`tool`, `target`, `cwd` and `deny_message` only to a daemon whose
+`tool`, `target`, `cwd`, `deny_message` and `edit` only to a daemon whose
 `request-approval` lists them, and does not hold a plan at all with a daemon that does not list
-`plan`, which would hold it as a plain approval.
+`plan`, or an edit at all with one that does not list `edit`, which would
+hold either as a plain approval. A daemon older than edits never holds one,
+so an older client sees nothing new from it. An older client attached to a
+newer daemon sees an edit as an approval with allow; its allow carries no
+`edit_sha` and is refused with `edit_unreviewed`, so the edit is answered in
+the pane.
 
 ## get-approval [#get-approval]
 
-Read a held approval or plan whole.
+Read a held approval, plan or edit whole.
 
 Params: `request_id` (required), `session` (optional: when given, a hold in
 another session is not found; from a pane without `admin` it is the pane's own
@@ -890,6 +1036,13 @@ Response:
 
 ```json
 {"result": {"type": "approval", "request_id": "9f86d081884c7d65", "kind": "plan", "session": "web", "window": "3f2a9c1e", "summary": "plan: Refactor the retry loop", "tool": "", "target": "", "options": ["once", "always", "deny"], "always_scope": ["Mode accept edits, for this session"], "plan": "# Refactor the retry loop\n1. ...", "plan_sha": "5d41402abc4b2a76b9719d911017c592...", "risk": [], "deny_message": true, "untrusted": true}}
+```
+
+For a held edit the result also has `edit` (the body, as `request-approval`
+took it) and `edit_sha`; both are absent for any other hold:
+
+```json
+{"result": {"type": "approval", "request_id": "4e07408562bedb8b", "kind": "approval", "session": "web", "window": "3f2a9c1e", "summary": "approve Edit: /w/notes.txt", "tool": "Edit", "target": "/w/notes.txt", "options": ["once", "deny"], "always_scope": [], "plan": "", "plan_sha": "", "edit": {"tool": "Edit", "path": "/w/notes.txt", "hunks": [{"old": "retries = 3\n", "new": "retries = 5\n"}]}, "edit_sha": "149e5495724a4cfda0fad28eef42d013e20dbfc5bc0ae41948000a685f3f830a", "risk": [], "deny_message": true, "untrusted": true}}
 ```
 
 `risk` is `[{"rule": "...", "why": "..."}]` for each rule the call matched. The
@@ -923,127 +1076,6 @@ Wire compatibility: both verbs are new and the item fields are the ones an
 approval already uses. An older client lists an `ask` item under its own
 heading, or not at all, and cannot answer it; an older daemon answers
 `unknown_verb`.
-
-## Following linked hosts [#following-linked-hosts]
-
-A daemon with a `[hosts]` table follows the agents and the Inbox of every
-linked host. For each host whose link is up it opens one connection over the
-link, calls `list-attention` with `host: "local"` there, and subscribes to
-`attention`, `agent-state`, `agent-message`, `session-created`,
-`session-closed`, `window-created` and `window-closed` from the listing's `seq`
-and `boot_id`. From then on:
-
-- The host's own items are mirrored into this Inbox (see
-  [list-attention](#list-attention)). Items the host mirrors from its own
-  hosts are not passed on: they are that machine's to report.
-- A burst of the host's agent and session events refreshes a cache of the
-  host's `list-sessions` and `list-agents` answers, then publishes
-  `host-changed` and pushes `MsgHostsChanged` to the attached clients.
-- With `subscribe` `hosts: true`, a subscriber also receives the host's
-  `agent-state`, `session-created` and `session-closed` events, with `host`
-  set, `session` and `window` cut to 128 bytes, and nothing else from the
-  host's event.
-
-When the link drops, the host's items are marked `stale` with `seen_at`, and
-`list-host-sessions` and `list-host-agents` answer from the cache with `stale`
-and `fetched_at`. On a redial the stream resumes from the last `seq` it
-delivered; a `gap` from the host, or a host that restarted, lists again.
-
-A host whose tuios has no `list-attention` or no resumable stream is followed
-by polling, as every host was before: `list-hosts` reports `events: "polling"`
-with an `events_note` that names the update, and the tuios client keeps its
-poll for it.
-
-Everything a host sends is data from another machine. Lines are bounded to 1
-MiB, an item's kind must be one this build knows and its id a short token,
-its text is cleaned and cut as a local summary is, a host holds at most 256
-items here, apart from this machine's so it cannot evict one of them, and the
-cache keeps at most 512 sessions and 2048 agent rows per host. Nothing a host
-sends runs a command, types into a pane, fires a hook or marks anything on
-this machine.
-
-## Reports from a pane on another machine [#reports-from-a-pane-on-another-machine]
-
-A window's process can run on another machine (`new-window` with `host`). Its
-reports travel back over a connection the owner opened, since the link is
-dialled one way:
-
-1. The owner sends `window`, its window id, with `open-pane`. The far daemon
-   exports it to the process as `TUIOS_PANE_ID` and returns `calls_token`.
-2. The owner calls `pane-calls` with `pane` and `token` on a new connection.
-   After the reply the connection carries requests from the far daemon,
-   `{"id":1,"verb":"set-agent-state","params":{...}}`, one per line, and the
-   owner answers each with `{"id":1,"result":{...}}` or
-   `{"id":1,"error":{...}}`, in any order.
-3. On the far machine, a call of `set-agent-state`, `set-agent-meta`,
-   `set-agent-session` or `report-agent-activity` with `window`,
-   `read-agent-messages` with `to`,
-   `send-agent-message` with `from`, or `wait-for` with condition
-   `agent-message` and `window`, set to the pane's id or window id, is sent to
-   the owner, and the owner's answer is the answer.
-
-How the grant is held to that:
-
-- The far daemon forwards only for a caller that runs in the pane: the pane's
-  process, a descendant of it, or a process on the pane's terminal, by the pid
-  the kernel gave for the connection. Anyone else naming the pane gets
-  `forbidden`. A platform that does not give the pid forwards nothing.
-- Only the verbs above cross; `wait-for` for anything but `agent-message` is
-  `forbidden`.
-- The owner runs each request as the window itself: `session` and the
-  addressing param are overwritten with the window's own, `transcript_path`,
-  `harness_pid`, `human_nonce`, `from_host` and `any_session` are dropped,
-  `send-agent-message` from anyone but the window is `forbidden`, and the call
-  runs as a caller inside a pane, so it cannot act as the person. A far daemon
-  that writes its own requests gets no more than the pane's process would.
-- `send-agent-message` may attach only paths in the session's stash, as on
-  the link: its process and the far daemon are on the other machine, so a
-  path names a file on the owner they cannot see. Any other path is
-  `invalid_params` before it is looked at, so the answer does not say whether
-  the file exists on the owner.
-- `wait-for` runs on the owner with `timeout` capped at one hour, whatever the
-  request said, and ends when the channel it came on ends. The owner does not
-  wait for calls in flight before it opens the next channel.
-- `pane-calls` needs the token, which only the owner saw. At most 16 calls per
-  pane are in flight, and lines are bounded to 1 MiB.
-
-An owner from before this sends no `window`, and the far daemon exports no
-`TUIOS_PANE_ID` and answers a call naming the pane id with
-`protocol_mismatch`. A far daemon from before this refuses `open-pane` with
-`invalid_params`, because it checks every request against its schema and its
-`open-pane` has no `window`. Nothing is spawned by that refusal and the
-connection still takes requests, so the owner sends `open-pane` again on it
-without `window`. The pane opens as before, with no `calls_token`, and the
-owner opens no channel.
-
-## A pane that outlives its link [#a-pane-that-outlives-its-link]
-
-`open-pane` with `"resumable": true` asks the far daemon to keep the pane
-through a dropped connection. The far daemon decides for how long, from its
-own `hosted_grace` for the asking machine (ten minutes by default, `"0"` for
-none, at most a day), and says so in the reply:
-
-```json
-{"id": 1, "result": {"type": "pane", "pane": "f2c1...", "calls_token": "...", "resume_token": "9e0a...", "grace": 600}}
-```
-
-With no grace given there is no `resume_token`, and the pane ends with its
-connection as it always did. With one, the far daemon reads the process's
-output whether or not a connection is attached, keeps the last 64 KB, and
-counts every byte. When the connection drops it waits `grace` seconds. The
-asking daemon reattaches on a new connection:
-
-```json
-{"id": 1, "verb": "open-pane", "params": {"resume": {"pane": "f2c1...", "token": "9e0a...", "offset": 18234}}}
-```
-
-`offset` is how many bytes of output it has received. The reply is
-`{"type":"pane","pane":...,"resumed":true,"gap":false,"grace":600}`, and after
-it the connection carries what was missed from `offset` on, then the live
-stream, exactly as after an open. `gap` is true when more was missed than the
-ring holds; the whole ring is sent then. A wrong token is `forbidden`, and a
-pane whose process exited or whose grace ran out is `unknown_pane`: both are
-final. A reattach closes a connection still attached to the pane.
 
 ## release-agent-message [#release-agent-message]
 

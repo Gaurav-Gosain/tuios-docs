@@ -1,0 +1,1036 @@
+---
+title: "Panes, panels and workspaces (part 2 of 2)"
+description: "Panes, panels and workspaces (part 2 of 2): part of the Keybindings of TUIOS."
+icon: Keyboard
+---
+
+import { Since } from "@/components/mdx/since";
+
+{/* Written by scripts/reference-docs.mjs from tuios docs/KEYBINDINGS.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+
+This page is one part of `docs/KEYBINDINGS.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/KEYBINDINGS.md). The [Keybindings](/docs/keybindings) page lists every part.
+
+## Links [#links]
+
+`Ctrl+click` on a link opens it. `Shift+click` also opens it, but most
+terminals keep `Shift+click` for their own selection. Hover a link to see
+where it goes. The label under the pointer shows the real target, also when
+the text on the screen is different.
+
+`Ctrl+click` and drag still moves the pane. A link opens only when the
+pointer does not move. `appearance.link_click` sets which click opens a
+link. See [CONFIGURATION.md](/docs/configuration/files-input-and-focus#opening-links) for the
+settings, the opener and a table of terminals.
+
+A pane can address another pane with a `tuios://window/<id>` link, where
+`<id>` is the pane's short id from the sidebar or `list-windows`. A plain
+`Ctrl+click` there jumps to that pane, and switches to its session first
+when the pane is in another session of the same daemon. A
+`tuios://window/<id>/close` link asks first: the confirmation names the
+pane and only a second click closes it.
+
+## Moving a pane with the mouse [#moving-a-pane-with-the-mouse]
+
+Drag a tiled pane by its title bar, or `Ctrl+click` anywhere in it and drag. In BSP tiling, dropping it on the middle of another pane swaps the two, and dropping it near an edge of another pane splits that pane and puts the dragged pane in the half toward that edge. While the button is down, the place the pane will land is highlighted. See [LAYOUT\_MODES.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/LAYOUT_MODES.md#moving-a-pane-with-the-mouse).
+
+## A drag that leaves the pane [#a-drag-that-leaves-the-pane]
+
+A program in a pane can ask TUIOS to keep the mouse after the pointer leaves the pane. A remote desktop viewer that shows one display in each pane uses this. You can then drag a window from the display in one pane to the display in the next pane.
+
+The program turns pointer capture on and off with these private OSC 7731 messages:
+
+```text
+OSC 7731 ; tuios-pointer-capture ; on BEL
+OSC 7731 ; tuios-pointer-capture ; off BEL
+```
+
+While pointer capture is on:
+
+- A drag that starts in the pane goes to that pane until you release the button. The pane keeps the focus for the whole drag.
+- While the pane has the focus, it also gets pointer motion without a button over the rest of the screen.
+- Outside the pane, the reports use the SGR form (mode 1006), in pixels when the program uses mode 1016. The positions continue past the pane edge, so they can be below 1 or larger than the pane.
+
+Leaving the alternate screen turns pointer capture off. A program that does not send the message gets the same mouse reports as before.
+
+## Scratch terminal [#scratch-terminal]
+
+`Ctrl+B g` shows the scratch terminal, a small layout of panes in a box over
+the current layout. Press it again to hide the box. The shells keep running
+between shows. Inside the box the window keys act on its panes: split, move
+the focus, resize, swap, zoom and close. The key works from inside the box.
+The action is `toggle_scratch`, and `[scratch]` sets the size of the box. See
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#the-scratch-terminal). To add more scratch terminals
+on keys of their own, see [Command keys](#command-keys).
+
+A command in the scratch terminal that focuses another pane, such as
+`tuios new-window`, hides the box. The keyboard stays in terminal mode, so you
+can type in the new pane at once.
+
+## Command line [#command-line]
+
+`Ctrl+B :` opens the command line, as `prefix :` does in tmux. It is the
+command palette with `:` typed. Type a tuios command after the `:`, without
+`tuios`, and press `Enter`. The command runs in this session, as if you ran
+it in a shell outside every pane:
+
+```text
+:new-window mon -- htop
+:new-window logs -- tail -f /var/log/syslog
+:new-window build --workspace 2
+```
+
+- Quotes and backslashes group words as in a shell. Nothing else is expanded:
+  `$HOME`, `~` and `*` stay as you typed them.
+- A new window takes the focus, and the keyboard stays in the mode it was in.
+  Add `--no-focus` to keep the focus where it is.
+- The dock shows the first line of the output. When the command fails, the dock
+  shows the error.
+- With nothing typed after the `:`, the list shows the commands you ran, the
+  newest first. Type to filter them.
+- A command that does not end in 30 seconds is stopped.
+- The command line runs only in a session on this machine.
+
+The action is `command_line`. The command palette has it as "Run a tuios
+command".
+
+## New worktree [#new-worktree]
+
+`Ctrl+B U` makes a worktree of the repository of the focused pane's folder.
+A small dialog asks for the branch name. `tab` moves to the session name.
+Leave the session name empty to use the name the dialog shows. `enter` makes a
+new branch in a new worktree and a session in it. The session is grouped under
+its repository in the sidebar, and tuios switches to it. This is what
+`tuios worktree new` does. `esc` closes the dialog.
+
+If the focused pane is not in a git repository, a message says so. The action
+is `new_worktree`, and the command palette has it too. A right-click on a
+session or a repository in the sidebar opens the same dialog.
+
+## Session note [#session-note]
+
+`Ctrl+B I` opens a one-line editor with the note of the session. A note says
+what the session is for or what comes next. `enter` saves the note. An empty
+note removes it. `esc` closes the editor. The action is `set_note`. The command
+palette and the menu of a session row in the sidebar have it too.
+
+The dock shows the note when you attach or switch to the session. See
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#return-notes).
+
+## Picture in picture [#picture-in-picture]
+
+`p` in window mode pins the focused pane as the picture-in-picture view, a
+small live copy of the pane in a corner of the screen. Press `p` again, on any
+pane, to unpin it. A click on the view focuses the pane. The action is
+`toggle_pip`, and `[pip]` sets the size and the corner. See
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#picture-in-picture).
+
+## Rail pane [#rail-pane]
+
+`P` in window mode gives the keyboard to the pane in the rail's pane section.
+`alt+esc` gives it back. The action is `focus_rail_pane`. See
+[CONFIGURATION.md](/docs/configuration/dock-and-rail#the-rails-pane-section).
+
+## Spotlight [#spotlight]
+
+`B` in window mode turns the spotlight on and off. The spotlight dims the
+screen outside a circle around the pointer. `Ctrl+B B` turns it on and off in
+any mode.
+
+While the spotlight is on, the dock shows a Spotlight chip with the key that
+turns it off:
+
+| Where         | Turn off the spotlight               |
+| ------------- | ------------------------------------ |
+| Window mode   | `Esc`                                |
+| Terminal mode | `Ctrl+B B`                           |
+| Any mode      | Click the Spotlight chip in the dock |
+
+In terminal mode `Esc` goes to the program in the pane, so vim and other
+programs get it. An open dialog, menu or popup closes before `Esc` turns the
+spotlight off. The actions are `toggle_spotlight` and
+`toggle_spotlight`, and `[spotlight]` sets the size and the dimming.
+The key was `b` in earlier versions.
+
+## Pick a path [#pick-a-path]
+
+`Alt+;` in terminal mode opens the path picker at the cursor of the focused
+pane. `Ctrl+B .` opens it too. The picker lists the folder that the shell in
+the pane is in. Folders come first, then files. Type to filter the names.
+Press `Enter` to type the path of the selected name at the cursor.
+tuios quotes the path for the shell in the pane, by the same rules as a drag
+from the sidebar. See [Drag a file into a pane](/docs/keybindings/panes-panels-and-workspaces#drag-a-file-into-a-pane).
+
+| Key                                          | What it does                                           |
+| -------------------------------------------- | ------------------------------------------------------ |
+| Text                                         | Filter the names                                       |
+| `Up`, `Down`, `Ctrl+P`, `Ctrl+N`             | Move the selection                                     |
+| `Tab`                                        | Open the selected folder. On a file, complete the name |
+| `Shift+Tab`, `Backspace` with no filter text | Go up one folder                                       |
+| `/` at the start                             | Start an absolute path                                 |
+| `~/` at the start                            | Start a path in the home folder                        |
+| `Enter`                                      | Type the path and close the picker                     |
+| `Alt+H`                                      | Show or hide the hidden files                          |
+| `Esc`                                        | Close the picker and type nothing                      |
+
+The filter line shows the path that you built, for example `src/app/`. A
+click on a name types its path. The mouse wheel moves the selection.
+
+The path is relative to the folder of the pane. A path that starts with `/`
+or `~/` stays absolute. tuios puts a path with a space or a special character
+in quotes. When the program in the pane turned on bracketed paste, tuios
+sends the path as a paste. Else it types the path.
+
+The picker works in a pane on another machine. The daemon on that machine
+lists the folder, with the same read rules as the sidebar's files section.
+When the shell in the pane runs ssh to another machine, the picker does not
+open.
+
+The action is `pick_path`. `path_picker.show_hidden = true` shows the hidden
+files when the picker opens. The default is `false`.
+
+## Calm mode [#calm-mode]
+
+`Ctrl+B Z` turns calm mode on and off. Use it to keep your attention on one
+task. While calm mode is on:
+
+- Nothing moves. Window slides, panel fades, the working-agent shimmer and the
+  copy sweep stop. Your `appearance.motion` level does not change.
+- Nothing blinks. The cursor is steady.
+- Messages from panes, agents and mail do not show in the dock. The log keeps
+  them. An agent that needs you still shows its message, and so do warnings
+  and errors.
+- The dock tabs do not mark output on other workspaces. The bell mark stays.
+
+The dock shows `calm` while it is on. `calm 3` means that 3 messages are in
+the log. When you turn calm mode off, tuios tells you how many messages came
+in. The action is `toggle_calm`. To keep calm mode on after a restart, set
+`appearance.calm = true`. See [CONFIGURATION.md](/docs/configuration/motion-rendering-and-themes#calm-mode).
+
+## Paste an image [#paste-an-image]
+
+`Ctrl+B V` pastes the image on your clipboard into the focused pane. tuios
+saves the image to a file on the machine where the pane runs. Then it pastes
+the path of that file into the pane. The pane can run on this machine or on a
+host. Claude Code, Codex and other agents read an image from a path in the
+prompt. The action is `paste_image`, and the command palette has it too.
+
+The paste binding also pastes an image. `terminal_paste_host` in
+`[keybindings.terminal_mode]` is bound to `Ctrl+Shift+V`, `Super+V`,
+`Shift+Super+V` and the middle mouse button by default. The middle button
+pastes from the clipboard, not from the primary selection. A program that uses
+the mouse gets the middle button instead. `paste_clipboard` runs
+the same operation outside terminal mode. When the clipboard holds an image
+and no text, the paste binding pastes the image. When the clipboard holds text,
+it pastes the text. Some terminals send an empty paste when the clipboard holds
+only an image. tuios then pastes the image.
+
+A browser can put a link or text beside a copied image. The paste key then
+pastes the text. `Ctrl+B V` always pastes the image.
+
+The paste key waits at most 0.3 seconds for the list of clipboard types. When
+the clipboard tool is slower, or cannot list the clipboard, the paste key
+pastes text. It then does not ask the tool again until tuios restarts.
+
+`Ctrl+V` alone goes to the program in the pane. Claude Code reads the
+clipboard on `Ctrl+V` itself, and that only works in a pane on this machine.
+For a pane on a host, use `Ctrl+B V`.
+
+tuios reads the image with the clipboard tool of your system:
+
+| System         | Tool                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Linux, Wayland | `wl-paste` from wl-clipboard                                                                                       |
+| Linux, X11     | `xclip`. `xsel` cannot read an image.                                                                              |
+| macOS          | `osascript`, or `pngpaste` when it is installed                                                                    |
+| Windows        | PowerShell                                                                                                         |
+| WSL            | `powershell.exe`, which reads the Windows clipboard. WSLg's `wl-paste` and `xclip` see no image copied on Windows. |
+
+The file is a PNG, JPEG, GIF, WebP, BMP or TIFF image of 8 MB or less. Only
+you can read it. tuios deletes it after one hour, or when the daemon stops.
+The file is in the `paste` folder next to the tuios socket. The folder keeps
+at most 50 images and 100 MB. When it is full, tuios deletes the oldest image.
+If the `paste` folder is a symbolic link, tuios does not paste.
+
+### A pane on another machine [#a-pane-on-another-machine]
+
+A pane can run on another machine in three ways. In each, tuios writes the
+image on that machine:
+
+- A session on a host, attached with `tuios attach --host NAME`. The daemon on
+  the host writes the file.
+- A window on a host in a session of this machine. The daemon on the host
+  writes the file.
+- A pane of this machine that runs `ssh` or `mosh` to another machine, such
+  as `ssh build` or `ssh -t build tmux`. tuios reads the ssh command line from
+  the process. It resolves that line and each `[hosts]` entry with `ssh -G`.
+  It compares the host name, the user, the port and the jump hosts. When
+  exactly one entry is the same, tuios copies the image to the drop folder of
+  that host and pastes the path there.
+
+The other machine must allow `files` from this machine. If it does not, tuios
+pastes nothing and shows the line to add to the config on that machine.
+
+tuios pastes nothing in an ssh pane in these cases. A message says why.
+
+- No `[hosts]` entry is the machine of the ssh command. Add the machine with
+  `tuios hosts add NAME ADDR`.
+- More than one `[hosts]` entry is that machine. Keep one of them.
+- tuios cannot read the ssh command line, for example because it has `-F` or
+  `-o ProxyCommand`.
+- The shell over there reports a folder on another `[hosts]` machine: the pane
+  runs ssh inside ssh. Paste the image in a pane on that machine.
+
+An ssh tunnel (`ssh -N`, or `-f`, `-n` or `-W` without `-t`) does not read
+what you type. tuios saves the image on this machine for it. So does a pane
+that only reports a folder on another machine and runs no ssh.
+
+tuios does not read the clipboard in these cases:
+
+- The client runs in a browser. Save the image to a file and paste the path.
+- The client runs on another machine through `tuios ssh`.
+- The client runs inside ssh. The clipboard there is the other machine's.
+  An X display that `ssh -X` forwards is the exception: tuios reads it.
+- The paste comes from `send-keys`.
+
+## Command keys [#command-keys]
+
+A `[[keybindings.command]]` entry binds a key to a command that you write.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+g"
+type = "scratch"
+command = "lazygit"
+description = "Lazygit"
+width = "80%"
+height = "80%"
+```
+
+- `key` is the key that runs the command. A key that starts with `prefix+`
+  works after the leader (`Ctrl+B`). Any other key works in window mode and
+  in terminal mode.
+- `type` is one of these:
+  - `scratch`: a scratch terminal of its own. The key shows it and hides it,
+    as `Ctrl+B g` does for the built-in one. Each entry has its own layout:
+    you can split it. One scratch terminal is on the screen at a time. When
+    the command exits, its pane closes. When no pane is left, the next press
+    starts the command again. With no `command`, the first pane runs your
+    shell.
+  - `popup`: a popup that closes when the command exits. This is the default.
+  - `pane`: a new pane in the layout, next to the focused pane. It closes when
+    the command exits.
+  - `shell`: the command runs with no window. You do not see its output. When
+    the command fails, the dock shows a message.
+  - `plugin_action`: the command is the id of a herdr plugin action, for
+    example `example.layout.apply`. The daemon runs the action. The plugin
+    must be enabled. When no plugin has the action, tuios shows a config
+    problem. This works only in a daemon session on this machine. See
+    [plugins](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/PLUGINS.md).
+- `command` runs with `sh -c`, so you can write pipes and quotes. It starts in
+  the folder of the focused pane.
+- `description` is the name in the command palette and in
+  `tuios keybinds list`. It is optional.
+- `name` keeps a scratch terminal under a fixed name. It is optional. Without it,
+  tuios makes the name from the description or the command. tuios uses only
+  the first 40 characters, so two entries can get the same name. tuios then
+  ignores the second entry, and `tuios keybinds doctor` shows it. Give one of
+  the two entries a `name`.
+- `width` and `height` set the size of a scratch or popup entry, in cells
+  (`100`) or percent (`80%`). The default is `80%`.
+
+The command gets these variables:
+
+| Variable                | Value                                    |
+| ----------------------- | ---------------------------------------- |
+| `TUIOS_SESSION`         | The session in which you pressed the key |
+| `TUIOS_SOCKET`          | The socket of the daemon                 |
+| `TUIOS_ACTIVE_PANE_ID`  | The pane that had the focus              |
+| `TUIOS_ACTIVE_PANE_CWD` | The folder in which the command starts   |
+
+A command key never takes a key from a tuios action or from the leader key.
+When the key is taken, `tuios keybinds doctor` shows the entry as dead. When
+two entries have the same key, the first entry in `config.toml` runs, and the
+doctor shows the other as dead. To move an entry to a different key, edit its
+`key` in `config.toml`. The command palette lists each entry, and
+`tuios keybinds list` shows them under Commands.
+
+A key with no modifier and no `prefix+`, for example `g`, works in terminal
+mode too. It takes that letter from every pane, so tuios shows a warning. Use
+`prefix+g` or a key with a modifier, for example `alt+g`.
+
+When a scratch command stops in its first moments, for example because the
+program is not installed, the dock shows its exit code. The next press starts
+it again. tuios does not start it again by itself.
+
+The command and the palette row of an entry change when you save
+`config.toml`. A changed key works at the next key press, as for the other
+keybindings. When you remove or rename an entry, or change the description of
+an entry that has no `name`, the panes of its scratch terminal close at the
+next reload. The
+dock shows a message.
+
+In a session on a different machine, a `scratch`, `popup` or `pane` entry runs
+on the machine of the session. The command runs as the user of that machine,
+in the folder of the focused pane on that machine. A `~` in the command is the
+home folder on that machine. A `popup` or `scratch` entry there needs `"open"`
+in the `allow` list of that machine's `[hosts]` table for your machine. Without
+it, the dock shows a message that names the table to change. A `shell` entry
+runs on the machine that runs the tuios client.
+
+Only a key press or the command palette runs a command key. A change to
+`config.toml` does not run a command. A pane that has the respond grant can
+press keys as you through `run-command`. It can press a command key, also from
+a session on a different machine, and a `shell` entry then runs on this
+machine. Give the respond grant only to a pane that you trust.
+
+### Recipes [#recipes]
+
+These are command keys for common tasks. Copy an entry into `config.toml` and
+change the key to taste. Run `tuios keybinds doctor` after you add one, to
+check the key is free.
+
+**Per-session notes.** This scratch entry opens `$EDITOR` on a notes file
+named after the session, and makes the notes folder first. It falls back to
+`vi` when `$EDITOR` is not set.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+n"
+type = "scratch"
+command = "mkdir -p ~/notes && ${EDITOR:-vi} ~/notes/$TUIOS_SESSION.md"
+description = "Session notes"
+```
+
+**Browser pane.** This scratch entry opens a page in terminal-browser. It
+needs terminal-browser installed, and a terminal with kitty graphics.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+b"
+type = "scratch"
+command = "terminal-browser open https://example.com"
+description = "Browser"
+```
+
+**lazygit.** This is the example at the top of this section. It opens lazygit
+in the focused pane's folder.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+g"
+type = "scratch"
+command = "lazygit"
+description = "Lazygit"
+width = "80%"
+height = "80%"
+```
+
+**Pick a file into the focused pane.** This popup runs `fzf` and types the
+pick into the pane you came from, with
+[`tuios send-text`](/docs/cli-reference/remote-control-commands#tuios-send-text) and the pane id from
+`TUIOS_ACTIVE_PANE_ID`.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+p"
+type = "popup"
+command = "tuios send-text -w \"$TUIOS_ACTIVE_PANE_ID\" \"$(fzf)\""
+description = "Pick a file"
+```
+
+**Open a project.** This popup runs `fzf` over the folders in `~/dev` and
+switches to the session of the folder you pick. When the session does not
+exist, [`tuios switch-session`](/docs/cli-reference/daemon-mode#tuios-switch-session) makes
+it in that folder. See [Sessionizer](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#sessionizer).
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+s"
+type = "popup"
+command = 'dir=$(find ~/dev -mindepth 1 -maxdepth 1 -type d | fzf) && tuios switch-session --create --cwd "$dir" "$(basename "$dir")"'
+description = "Open a project"
+```
+
+**Copy the pane's folder.** This shell entry copies the focused pane's folder
+to the clipboard. It tries `pbcopy`, then `wl-copy`, then `xclip`, and uses the
+first one it finds.
+
+```toml
+[[keybindings.command]]
+key = "prefix+alt+y"
+type = "shell"
+command = "printf %s \"$TUIOS_ACTIVE_PANE_CWD\" | (pbcopy || wl-copy || xclip -selection clipboard)"
+description = "Copy pane folder"
+```
+
+## Your actions [#your-actions]
+
+An `[[actions]]` entry in config.toml is an action of your own, `user:NAME`.
+A key, a menu row or `tuios actions run` runs it on the focused pane. It runs
+one of three things:
+
+| Field                                    | Runs                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `action = "new_window"`                  | A built-in action, as its key does                                                                 |
+| `run = ["code", "{pane.cwd}"]` with `in` | A program and its arguments, in a `popup` (the default), a `pane`, a `scratch` pane, or `silent`ly |
+| `plugin = "id.action"`                   | A plugin action                                                                                    |
+
+```toml
+[[actions]]
+name = "open-in-editor"
+label = "Open the folder in the editor"
+key = "prefix+alt+e"
+run = ["code", "{pane.cwd}"]
+in = "silent"
+```
+
+`key` is written as a [command key](#command-keys): `prefix+` puts it after the
+leader, and any other key acts in window and terminal mode. You can also bind
+`user:NAME` in any `[keybindings.*]` table.
+
+A placeholder fills one argument from the focused pane: `{pane.id}`,
+`{pane.cwd}`, `{pane.title}`, `{pane.program}`, `{session}`, `{workspace}`,
+`{selection}` and `{host}`. Its text goes into the argument as it is. No shell
+reads it, and a placeholder in it is not filled again, so a title such as
+`$(rm -rf ~)` is only text. When you write a shell into `run`, tuios refuses a
+placeholder inside the shell's script: put it after the script and read it as
+`$1`.
+
+```toml
+[[actions]]
+name = "save-title"
+run = ["/bin/sh", "-c", "printf '%s\\n' \"$1\" >> ~/titles.txt", "save-title", "{pane.title}"]
+in = "silent"
+```
+
+#### Arguments and questions [#arguments-and-questions]
+
+A `run` action can take arguments. Each one has a name, which is also a
+placeholder, a type and an optional default. An `ask` step asks you for a
+value in the palette when nobody gave it.
+
+```toml
+[[actions]]
+name = "deploy"
+key = "prefix+alt+d"
+run = ["./deploy.sh", "{env}", "--replicas", "{replicas}"]
+in = "silent"
+args = [{ name = "replicas", type = "number", default = 2 }]
+ask = [{ name = "env", kind = "pick", title = "Deploy to?", items = ["staging", "prod=Production"] }]
+```
+
+| Field  | Is                                                                                                                                             |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `args` | The arguments: `name`, `type` (`string`, `number` or `bool`, default `string`) and `default`                                                   |
+| `ask`  | The questions: `name`, `kind` (`input` for a text field, the default, or `pick` for a list), `title`, `placeholder`, `items` and `allow_other` |
+
+A pick item is `"id"` or `"id=title"`. The id is the value. A value comes
+from `tuios actions run NAME key=value` first, then from the question, then
+from the default. tuios checks each value against its type. When an argument
+has no value, the action does not run, and the message names the argument.
+When you press Esc at a question, the action does not run.
+
+A command runs where a command key does: a popup, a pane and a scratch pane on
+the session's machine, a silent command on this one. It has the command key
+variables too (`TUIOS_SESSION`, `TUIOS_ACTIVE_PANE_ID` and the others).
+
+A `[[keybindings.command]]` entry is an action of this kind as well:
+`user:NAME` runs the command entry called NAME when no `[[actions]]` entry has
+that name.
+
+User actions are read from config.toml only. `tuios set-option`, which a pane
+can call, cannot add or change one. From inside a pane, `tuios actions run`
+of a `run` action or a command key entry needs no respond grant. A built-in
+or plugin action needs the respond grant. A `silent` action or a `shell`
+entry needs it when the client is on a different machine, because the command
+then runs on that machine.
+
+`tuios actions list` lists your actions, `tuios actions list NAME` shows one
+(and why tuios ignores it, when it does), and `tuios actions run NAME --dry-run` prints the arguments it would
+run, with the placeholders filled ([CLI\_REFERENCE.md](/docs/cli-reference/tuios-web#tuios-actions)).
+A mistake in an entry is a warning, and tuios ignores that entry.
+
+### Your menus [#your-menus]
+
+A menu is a `[menus.NAME]` table: a title and a list of rows. One menu shows
+two ways. `open_menu:NAME` on a key opens it as a which-key panel of the rows
+that have a `key` ([Menus nested under the leader](#menus-nested-under-the-leader)).
+The same action as a row of a right-click menu opens it in that menu's place.
+
+The target names are reserved: `pane`, `selection`, `desktop`, `dock`,
+`dock_item`, `workspace`, `session`, `repo`, `machine` and `file` are the
+right-click menus tuios ships. Their table changes the shipped rows. You do
+not copy them.
+
+```toml
+[menus.pane]
+add = ["user:open-in-editor", { menu = "tools" }]
+after = "toggle_zoom"
+remove = ["screenshot_window"]
+
+[menus.tools]
+title = "Tools"
+items = ["user:deploy", "---", "new_window"]
+```
+
+| Key      | Does                                                               |
+| -------- | ------------------------------------------------------------------ |
+| `add`    | Puts the rows after the row whose action is `after`, or at the end |
+| `remove` | Removes the rows with these actions                                |
+| `items`  | Replaces all the rows (the rows of any other menu)                 |
+| `title`  | Heads a menu that is not a target's                                |
+| `sticky` | Keeps the which-key panel open after a key runs                    |
+
+A row is an action name, `"---"` for a separator, or a table:
+
+| Row key            | Is                                                                  |
+| ------------------ | ------------------------------------------------------------------- |
+| `action` or `menu` | What the row runs: an action, or the menu `NAME` (`open_menu:NAME`) |
+| `key`              | The key in the which-key panel, or a list of keys                   |
+| `label`            | The row's text, in the place of the action's                        |
+| `when`             | Shows the row only while the focused pane matches (see below)       |
+
+A submenu row acts on the target of the first menu. A shipped action keeps
+its label and its state (a dimmed row stays dimmed). Another built-in action
+shows its description. A key on a target's row is not read: a target's menu
+opens on its target.
+
+A `user:NAME` row shows only on the targets in the action's `targets` (a pane
+when it has none), and only while its `when` matches the focused pane:
+
+```toml
+[[actions]]
+name = "explain-error"
+targets = ["pane", "selection"]
+when = { agent_state = ["idle", "done"], program = "claude" }
+action = "copy_selection"
+```
+
+`when` reads `agent_state`, `harness`, `program`, `host` and `has_selection`
+(`"true"` or `"false"`). Each value is a string or a list of strings, and the
+fact must equal one of them. A row's own `when` works the same way, in a
+right-click menu. The which-key panel shows every row that has a key.
+
+## Master-stack layout [#master-stack-layout]
+
+The layout prefix (`Ctrl+B L`) has keys for the master-stack layout. They act
+on the workspace on screen.
+
+| Keys                              | Action                               | What it does                                                             |
+| --------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
+| `Ctrl+B L o`                      | `cycle_master_position`              | Move the master panes to the next side: left, right, top, bottom, center |
+| `Ctrl+B L Enter`                  | `swap_with_master`                   | Swap the focused pane with the master pane                               |
+| `Ctrl+B L m`                      | `focus_master`                       | Focus the master pane                                                    |
+| `Ctrl+B L i`                      | `add_master`                         | Make one more pane a master pane                                         |
+| `Ctrl+B L d`                      | `remove_master`                      | Make one pane fewer a master pane                                        |
+| `Ctrl+B =`, or `=` in window mode | `equalize_splits`, `equalize_splits` | Give the master panes and the stack their default sizes again            |
+
+The resize keys move the divider between the master panes and the stack. With
+the master on the left, the right or in the center, the width keys move it,
+such as `<` and `>` in window mode. With the master at the top or the bottom,
+the height keys move it. The workspace keeps the new size.
+
+`set_master_position_left`, `set_master_position_right`,
+`set_master_position_top`, `set_master_position_bottom` and
+`set_master_position_center` have no default key. To bind one, add it to a
+section:
+
+```toml
+[keybindings.layout_prefix]
+set_master_position_center = ["c"]
+```
+
+See [LAYOUT\_MODES.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/LAYOUT_MODES.md#master-stack-layout).
+
+## Ask before a pane closes [#ask-before-a-pane-closes]
+
+`x` in window mode (`close_window`), `Ctrl+B x` (`close_window`), the
+pane menu's `Close pane` and the close control in the title bar close the pane
+at once. To get a question first, set `appearance.confirm_close`:
+
+```toml
+[appearance]
+confirm_close = "busy"   # never (default), busy or always
+```
+
+- `never` closes at once. This is the default.
+- `busy` asks when the pane runs something besides its shell, such as an
+  agent, an editor or a long job. A pane at its shell prompt closes at once.
+- `always` asks for every pane.
+
+The dialog names the pane. `Cancel` is the default row. Go down to
+`Close pane` and press `Enter` to close it, or press `Esc` to keep it.
+`tuios close-window` and the other commands never ask.
+
+## Focus only [#focus-only]
+
+`Ctrl+B m f` (`minimize_prefix_focus_only`, in the `minimize_prefix` section)
+minimizes every other pane on the workspace and keeps the focused pane. Press
+it again to restore the panes it minimized. A pane that you minimized before
+the first press stays minimized. A pane that you restored or closed in between
+is skipped. The command palette has the entry "Focus only". Scratch panes and
+popups are not minimized.
+
+## Close every pane on a workspace [#close-every-pane-on-a-workspace]
+
+The `close_workspace` action closes every pane on the current workspace. It is
+the same as tmux `kill-window`. Use it to close the panes that `tuios xpanes`
+opened. The action has no default key. The command palette has the entry
+"Close workspace". To bind it, add it to a section. This example uses
+`Ctrl+B Alt+X`, because `Ctrl+B X` closes the session:
+
+```toml
+[keybindings.prefix_mode]
+close_workspace = ["alt+x"]
+```
+
+The action asks first. The dialog names the workspace and shows how many panes
+close and how many agents are in them. `Cancel` is the default row. Scratch
+panes stay open.
+
+Right-click a workspace tab in the dock to close that workspace, whether or not
+it is the one on screen. The tab's menu has the rows `Switch to`, `Rename` and
+`Close`. `Close` is the same `close_workspace` action as the key and the palette
+entry, with the same dialog, but it acts on the tab's workspace instead of the
+current one. It is dimmed when the workspace has no pane to close. Closing a
+workspace that is not on screen leaves the view where it is.
+
+When the closed workspace is not on screen, or when tuios goes back from it,
+the workspaces above it move down one, so the numbers follow the positions.
+See [CONFIGURATION.md](/docs/configuration/workspaces-and-windows#workspace-numbers).
+
+`tuios close-workspace` does the same from a shell. See
+[CLI\_REFERENCE.md](/docs/cli-reference/remote-control-commands#tuios-close-workspace).
+
+## Restart the daemon [#restart-the-daemon]
+
+The `restart_daemon` action stops the daemon and starts it again with the
+newest tuios installed. Use it after an update. The action has no default key.
+The command palette has the entry "Restart the daemon". These open it too:
+
+- The notice that says the daemon and this window run different versions,
+  for example "The daemon runs 0.10.0. ctrl+b j restarts it." Click it, or
+  press the key it names. Press `esc` to put it off until the next start.
+- The row "Restart the daemon" at the top of the Daemon tab in the settings.
+- The rail's menu for this machine.
+
+A dialog shows the daemon's version now and after the restart, and this
+window's version when it moves too. It lists the programs that stop, by pane
+and session, and what comes back, with the agents that can resume. The text
+is the text `tuios restart-server` prints. Press `r` to restart, or `esc` to cancel. A click on a row
+does the same. When the list is taller than the screen, it scrolls and the
+answers stay at the bottom. Use `PgUp`, `PgDn`, `Home`, `End` or the wheel. The dialog then shows each step: stop the daemon, start the new
+one, attach again. tuios then starts again on the new build, in the same
+session, and says "The daemon restarted on 0.10.2. Your session is back."
+
+Other clients attached to the daemon wait up to 15 seconds for the new one.
+They then attach to their session again by themselves and say "The daemon
+restarted. tuios reattached." While they wait, the dock says "Waiting for the
+daemon. Keys are not sent." With the dock hidden, the middle of the screen
+says it. Keys typed then are not sent to the panes.
+
+A live upgrade (`tuios daemon upgrade`) drops the clients the same way, and
+they wait for the new image and attach again by themselves, saying "The
+daemon was upgraded. tuios reattached." When the new image is a newer
+build, the client runs that build instead, on the same terminal and session,
+and says "The daemon was upgraded to \<version>. This window runs it too."
+A client whose build speaks another wire protocol than the new image and is
+not older than it exits instead and says how to attach again.
+
+When a step fails, the dialog says what happened and what to do next. When
+a program started or stopped after you agreed, the restart does not run, and
+the dialog asks you to read the new list. When your session did not come
+back, tuios does not attach to it: the dialog says so and points to
+`tuios resurrect`. When
+the daemon did not start, the row is "Quit tuios", and tuios prints the same
+words when it quits. To bind the action:
+
+```toml
+[keybindings.prefix_mode]
+restart_daemon = ["alt+r"]
+```
+
+`tuios restart-server` does the same from a shell. See
+[CLI\_REFERENCE.md](/docs/cli-reference/daemon-mode#tuios-restart-server).
+
+## Move a pane to another workspace [#move-a-pane-to-another-workspace]
+
+Three default key sets go to workspace N or send the focused pane there. They
+work in window mode and in terminal mode.
+
+| Action                                         | macOS         | Linux and other | What it does                                                                                        |
+| ---------------------------------------------- | ------------- | --------------- | --------------------------------------------------------------------------------------------------- |
+| `switch_workspace_1` to `switch_workspace_9`   | `opt+N`       | `alt+N`         | Shows workspace N.                                                                                  |
+| `move_and_follow_1` to `move_and_follow_9`     | `opt+shift+N` | `alt+shift+N`   | Sends the focused pane to workspace N and shows workspace N.                                        |
+| `send_to_workspace_1` to `send_to_workspace_9` | `ctrl+opt+N`  | `ctrl+alt+N`    | Sends the focused pane to workspace N and stays on this workspace. Focus goes to another pane here. |
+
+`send_to_workspace_N` needs a terminal that reports Ctrl and Alt with a digit.
+A legacy terminal sends `ctrl+alt+N` as `alt+N`, or as a control character for
+most digits. The Kitty keyboard protocol reports the key, and so does xterm's
+modifyOtherKeys. Ghostty, kitty, WezTerm and foot speak the Kitty protocol. In
+another terminal, bind the action to a key the terminal can send:
+
+```toml
+[keybindings.workspaces]
+send_to_workspace_2 = ["alt+w"]
+```
+
+Your `config.toml` may already bind `ctrl+alt+N` to another action in window
+mode. Then that binding keeps the key, and `send_to_workspace_N` has none.
+`tuios keybinds doctor` lists it.
+
+Windows sends AltGr as Ctrl+Alt. A character typed with AltGr, such as `€` on a
+UK keyboard, still reaches the pane and does not move it.
+
+## Cycle through workspaces [#cycle-through-workspaces]
+
+The `next_workspace` and `prev_workspace` actions go to the next or the
+previous workspace that has panes, and wrap at the end. They skip a workspace
+with no panes, so with `workspaces.new_window_when_empty` on they do not open
+a pane on each empty workspace. When no other workspace has panes, they do
+nothing. The actions have no default key. The command palette has the entries
+"Next workspace" and "Previous workspace". To bind them:
+
+```toml
+[keybindings.workspaces]
+next_workspace = ["alt+y"]
+prev_workspace = ["alt+u"]
+```
+
+## Cycle through machines [#cycle-through-machines]
+
+The `next_host` and `prev_host` actions go to a session on the next or the
+previous machine. The order is the order of the machine groups in the rail.
+This machine is first, then the machines of the `[hosts]` table. The actions
+wrap at the end. They skip a machine whose link is not up and a machine with
+no session.
+
+On each machine, they go to the session you last showed on that machine. If
+you have not been on that machine, or that session is gone, they go to the
+session that is attached there. If no session is attached, they go to the first
+session in the rail. With no other machine, they show "No other machines".
+
+The actions have no default key. The command palette has the entries "Next
+machine" and "Previous machine". To bind them:
+
+```toml
+[keybindings.window_management]
+next_host = ["alt+."]
+prev_host = ["alt+,"]
+```
+
+Like `next_session`, a chord with Alt or Ctrl also works in terminal mode.
+
+## Actions for a tmux-style keymap [#actions-for-a-tmux-style-keymap]
+
+These actions have no default key. Bind them in any
+section where you want them.
+
+| Action                                                                                | What it does                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mark_pane`                                                                           | Marks the focused pane, or clears the mark when it is the marked one. The marked pane shows `[marked]` in its title bar.                                                                                                       |
+| `join_marked_left`, `join_marked_right`, `join_marked_up`, `join_marked_down`         | Moves the marked pane next to the focused one, on that side, from this workspace or another. Needs BSP tiling.                                                                                                                 |
+| `resize_pane_left_5`, `resize_pane_right_5`, `resize_pane_up_5`, `resize_pane_down_5` | Moves the focused pane's edge by 5 cells. The `_20` actions move it by 20. Under the leader, the key repeats without a second leader press, as tmux `bind -r` does.                                                            |
+| `new_workspace`                                                                       | Goes to the first workspace with no pane, the one the dock's `+` button opens, and opens a pane there. On an empty workspace past the last one in use, that workspace is the new one: it stays there and opens the pane there. |
+| `last_workspace`                                                                      | Goes back to the workspace you were on before this one, as tmux `last-window` does. Press it again to go back and forth.                                                                                                       |
+| `break_pane`                                                                          | Moves the focused pane to the first workspace with no pane and goes with it, as tmux `break-pane` does.                                                                                                                        |
+| `last_session`                                                                        | Goes back to the session you were on before this one, as tmux `switch-client -l` does.                                                                                                                                         |
+| `send_prefix`                                                                         | Sends the leader key to the program in the focused pane, as pressing the leader two times in terminal mode does. Use it for screen's `C-a a`, or for a tmux in the pane.                                                       |
+| `move_workspace_left`, `move_workspace_right`                                         | Swaps this workspace with the one before or after it, and follows it. The two workspaces trade numbers, so the moved one answers to its new number.                                                                            |
+| `cycle_layout`                                                                        | Cycles BSP, master-stack and scrolling.                                                                                                                                                                                        |
+| `reload_config`                                                                       | Reads `config.toml` again, as the "Reload config" palette row does.                                                                                                                                                            |
+| `toggle_mouse`                                                                        | Stops asking the terminal for mouse reports, so the terminal selects text itself. Run it again to turn the mouse back on. The setting lasts until you quit.                                                                    |
+
+For tmux's synchronize-panes, bind `toggle_multifocus_all`. It puts every pane
+on the workspace in the multifocus set, so typing goes to all of them. See
+[LAYOUT\_MODES.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/LAYOUT_MODES.md#multifocus).
+
+```toml
+[keybindings.window_prefix]
+mark_pane = ["m"]
+join_marked_right = ["J"]
+```
+
+## Menus nested under the leader [#menus-nested-under-the-leader]
+
+A key in a prefix menu can open a menu of your own, so a keymap can nest as
+deep as a tmux which-key tree. You declare the menu ([Your menus](#your-menus)),
+give its rows a `key`, then bind the action `open_menu:NAME` to the key that
+opens it. tuios has no menus of this kind until you declare one, and it binds
+no new key for them.
+
+```toml
+[keybindings.window_prefix]
+"open_menu:split" = ["s"]
+
+[menus.split]
+title = "Split"
+items = [
+  { action = "split_vertical", key = "y" },
+  { action = "split_horizontal", key = "x" },
+  { menu = "resize", key = "R" },
+]
+
+[menus.resize]
+title = "Resize"
+sticky = true
+items = [
+  { action = "resize_pane_left_5", key = "h" },
+  { action = "resize_pane_down_5", key = "j" },
+  { action = "resize_pane_up_5", key = "k" },
+  { action = "resize_pane_right_5", key = "l" },
+]
+```
+
+`Ctrl+B t s y` splits the pane. `Ctrl+B t s R h h h` narrows it by three steps.
+
+- `open_menu:NAME` goes in any section: after the leader, in another menu, or
+  in window mode or terminal mode for a menu that opens on one key.
+- A menu name has lowercase letters, digits, `-` and `_`.
+- `title` heads the which-key panel and defaults to the name. `sticky` keeps
+  the menu open after a key runs, as tmux `bind -r` does, until `esc` or a key
+  the menu does not bind. In terminal mode that key goes to the pane, so the
+  first letter you type after resizing is not lost. `esc` and `ctrl+c` close a
+  menu and are never sent to the pane.
+- A key that the menu does not bind closes it, and a menu that is not sticky
+  drops the key, as the other prefix menus do.
+- The which-key panel lists the keys the menu has. Menus come first, marked
+  with `›` at the right, as a right-click menu marks a row that opens a menu.
+- `tuios keybinds list`, `doctor`, `unbind` and `free` read the menus as they
+  read any other section, named `menus.NAME`. A config warning names a key
+  that opens a menu that is not declared, a menu that nothing opens, and a
+  menu key whose action the overlay it opens over does not have (see below).
+- `[keybindings.menus.NAME]`, with `title`, `sticky` and a `keys` table of
+  `action = ["key"]`, is the older spelling of a menu and is still read: its
+  keys are the rows. When both spellings declare one name, tuios uses
+  `[menus.NAME]` and warns.
+
+### Menus in the rail, the Inbox and the other overlays [#menus-in-the-rail-the-inbox-and-the-other-overlays]
+
+`open_menu:NAME` also works in the sections of an overlay: `sidebar`,
+`sidebar_files`, `sidebar_agents`, `quick_look`, `quick_look_inside`, `inbox`,
+`inbox_peek`, `mail`, `transfers` and `review`. The menu opens over the
+overlay, and its keys run that overlay's own actions, so name actions of the
+same section.
+
+```toml
+[keybindings.inbox]
+"open_menu:triage" = ["x"]
+
+[menus.triage]
+title = "Triage"
+items = [
+  { action = "inbox_dismiss", key = "d" },
+  { action = "inbox_snooze", key = "s" },
+  { action = "inbox_close", key = "c" },
+]
+```
+
+In the Inbox, `x d` dismisses the selected item and `x c` closes the Inbox.
+`esc` closes the menu and leaves the overlay open, and the next key is the
+overlay's own again. A menu that the overlay's menu opens runs over the same
+overlay. A sticky menu stays open while the overlay does. Copy mode is not one
+of these sections: bind its menus in `terminal_mode` or under the leader.
+
+## Key modes [#key-modes]
+
+A key mode is a set of keys that stays on until you turn it off. While a mode
+is on, its keys run their actions with no leader. You declare a mode as a
+`[keybindings.modes.NAME]` table, then bind the action `enter_mode:NAME` to
+the key that turns it on. tuios has no modes until you declare one, and it
+binds no new key for them.
+
+```toml
+[keybindings.prefix_mode]
+"enter_mode:resize" = ["y"]
+
+[keybindings.modes.resize]
+title = "Resize"
+exclusive = true
+
+[keybindings.modes.resize.keys]
+resize_pane_left_5 = ["h"]
+resize_pane_down_5 = ["j"]
+resize_pane_up_5 = ["k"]
+resize_pane_right_5 = ["l"]
+"enter_mode:split" = ["s"]
+
+[keybindings.modes.split]
+title = "Split"
+once = true
+
+[keybindings.modes.split.keys]
+split_vertical = ["v"]
+split_horizontal = ["x"]
+```
+
+`Ctrl+B y` turns on the resize mode. Then `h h h` narrows the pane by three
+steps, and `esc` turns the mode off. In the resize mode, `s v` splits the
+pane once and goes back to the resize mode.
+
+- The dock shows a chip after the mode pill while a mode is on. The chip
+  names the modes that are on and says that `esc` turns off the top one. With
+  the dock hidden, the badge shows the modes.
+- `exclusive = true` drops every key that the mode does not bind. Without it,
+  such a key goes on as if the mode were off: to the pane in terminal mode,
+  and to the window keys in window mode.
+- `once = true` turns the mode off after one key it runs. An exclusive once
+  mode also turns off after a key it drops.
+- Modes stack. `enter_mode:NAME` in a mode turns on the new mode on top. The
+  top mode reads a key first. A mode that is not exclusive gives a key it does
+  not bind to the mode under it. Up to 8 modes can be on.
+- `esc` turns off the top mode. A mode cannot bind `esc`. The action
+  `leave_mode` also turns off the top mode, so you can put it on another
+  key.
+- The leader, its menus, the overlays, copy mode and nest mode keep their
+  keys while a mode is on. `Ctrl+B` always works.
+- A mode key can run any action: a built-in action, `command:NAME`,
+  `user:NAME`, `open_menu:NAME` or `enter_mode:NAME`.
+- The modes are for one client. Another client on the same session keeps its
+  keys, and a client that attaches starts with no mode on.
+- `title` names the mode on the chip and defaults to the name. A mode name
+  has lowercase letters, digits, `-` and `_`.
+- `tuios keybinds list`, `doctor`, `unbind` and `free` read the modes as
+  they read any other section, named `modes.NAME`. A config warning names a
+  key that turns on a mode that is not declared.
+
+## Split into the same ssh [#split-into-the-same-ssh]
+
+These actions open a pane on the machine that the focused pane is connected to
+with ssh:
+
+| Action                 | What it does                    |
+| ---------------------- | ------------------------------- |
+| `split_ssh_horizontal` | Splits the pane top and bottom. |
+| `split_ssh_vertical`   | Splits the pane left and right. |
+| `new_window_ssh`       | Opens a new window.             |
+
+The new pane runs ssh again, to the same destination as the same user, with the connection options only.
+tuios does not run the remote command again. It also removes `-N`, `-f`, `-T`,
+`-W`, port forwards and the other options that stop a shell. `mosh` works the
+same way.
+
+When the focused pane does not run ssh, the action opens an ordinary pane. You
+can use the keys in every pane. Some ssh lines also get an ordinary pane. See
+[CONFIGURATION.md](/docs/configuration/display-mouse-and-shell#lines-that-are-not-followed).
+
+In a global session, these actions do not ask which machine. The new pane
+runs on the same machine as the focused pane. tuios cannot follow the ssh of
+a pane on another machine. For that pane, the action asks which machine, as
+an ordinary new window does, and the new pane is an ordinary shell.
+
+The actions have no default key. The command palette has an entry for each
+one. To bind them, add them to a section. This example uses keys for
+window-management mode:
+
+```toml
+[keybindings.layout]
+split_ssh_vertical = ["alt+v"]
+split_ssh_horizontal = ["alt+s"]
+new_window_ssh = ["alt+w"]
+```
+
+To make the ordinary split and new-window keys do the same, set
+`appearance.new_window_follow_ssh`. To start the new pane in the remote
+folder, make the remote shell report its folder. See
+[CONFIGURATION.md](/docs/configuration/display-mouse-and-shell#splits-that-follow-ssh).

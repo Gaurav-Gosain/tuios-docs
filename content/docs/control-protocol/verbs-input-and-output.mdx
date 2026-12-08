@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at f32fbfd7faca14e5260a1d711262cb81c49f68a6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/f32fbfd7faca14e5260a1d711262cb81c49f68a6/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
 
 ## send-keys [#send-keys]
 
@@ -165,6 +165,23 @@ Response:
 {"result": {"type": "ok"}}
 ```
 
+## list-programs [#list-programs]
+
+The programs on the PATH of the machine the session runs on, by name, for a
+launcher: guios's "Run a program" lists them, and opens the one chosen with
+`new-window` and its path as `command`. A session on a linked host is answered
+by that host's daemon, so the list is the host's. Desktop entries are not
+listed: they start a desktop program, not a pane. Read scope; a link needs
+`list`.
+
+```json
+{"id":1,"verb":"list-programs","params":{"session":"work"}}
+{"id":1,"result":{"programs":[{"name":"htop","path":"/usr/bin/htop"}],"truncated":false}}
+```
+
+`truncated` is true when the PATH holds more programs than the answer carries
+(10000).
+
 ## paste-image [#paste-image]
 
 Writes an image to a file on the machine where a window's process runs, and
@@ -290,6 +307,37 @@ finishes, or at once if it already has.
 can type into a pane and read it back can already do all of it. What it adds is
 the refusal to type into a running program.
 
+## pane-history [#pane-history]
+
+`pane-history` reads the history rows of a pane above the rows the caller
+holds. A viewer that streams a pane gets 500 rows of history with the
+snapshot. When the person scrolls to the top of those rows, the viewer asks
+for the rows before them.
+
+Each history row has an id. The id stays the same while output adds rows
+below and the history drops rows above, and when the pane is resized. A clear
+of the history removes the rows. The `H` frame of `stream-pane` gives the id of
+the first history row of the snapshot.
+
+```json
+{"id": 1, "verb": "pane-history", "params": {"session": "work", "window": "build", "before": 10500, "count": 500}}
+```
+
+| Param    | Type | Meaning                                                         |
+| -------- | ---- | --------------------------------------------------------------- |
+| `before` | int  | The id of the oldest history row the caller holds. Required.    |
+| `count`  | int  | How many rows to return at most, 1 to 2000. The default is 500. |
+
+The reply holds `rows`, the rows oldest first as bytes that print them, each
+row ended by CR LF. A row that the next row continues runs to its last column
+without CR LF. `first` is the id of the first row returned: ask before it for
+the rows above. `count` is how many rows the reply holds, 0 when the caller
+holds the oldest row already. `oldest` is the id of the oldest row of the
+pane.
+
+A pane whose emulator gives no row ids, such as the libghostty-vt emulator,
+gets no `H` frame. `pane-history` refuses it with `no_row_ids`.
+
 ## capture-pane [#capture-pane]
 
 Capture a pane's content, rendered from the daemon side terminal emulator.
@@ -392,3 +440,192 @@ exactly like `recent`; it is now rejected rather than silently ignored, because
 the emulator does not record which rows are continuations and unwrapping them
 would mean guessing. A caller that needs logical lines should widen the pane
 with `resize` before capturing.
+
+## prompt [#prompt]
+
+Show a text field or a list in the command palette of every TUI client
+attached on this machine, and wait for the answer. Actions, scripts and
+plugins call it. Only the person at a client can answer, with
+`answer-prompt`. It works with the agent features off: it does not ride the
+Inbox.
+
+Params:
+
+- `kind` (required): `input` (a text field) or `pick` (a list).
+- `title` (required): the question, one line of printable text of at most
+  160 bytes.
+- `placeholder` (optional): text that shows in the empty field.
+- `default` (optional, input only): the text the field starts with.
+- `items` (required for pick): 1 to 1000 rows, each `{id, title, subtitle,
+  icon}`. `id` and `title` are required, and no two ids are the same.
+  Typing filters the rows by title.
+- `multiple` (optional bool, pick only): Tab marks more than one row.
+- `allow_other` (optional bool, pick only): the person may send typed text
+  that is not a row.
+- `timeout` (optional int): milliseconds to wait, default 120000, at most
+  one hour. The prompt closes when it runs out.
+
+Response:
+
+```json
+{"result": {"type": "prompt_result", "request_id": "9f86d081884c7d65", "status": "answered", "ids": ["prod"], "answered_by": "client-1790155072046345000"}}
+```
+
+`status` is `answered`, `cancelled` (the person pressed Esc),
+`timeout`, `no_client` (no attached client could show it, so nothing was
+shown), `busy` (another prompt is open; one shows at a time) or
+`shutdown`. An answered input carries `value`. An answered pick carries
+`ids`, in list order, and `other` when the person sent typed text.
+`request_id` is there when the prompt was shown.
+
+The daemon sends the prompt to each client whose hello set `prompts`, as
+`MsgPrompt` (the binary message after `MsgPluginUI`, payload `{Prompt,
+Closed, Reason}`): `Prompt` is the open prompt, and a message with no
+`Prompt` closes the one `Closed` names, ended for `Reason`. A client
+that attaches while a prompt is open is sent it. Only a local client that
+takes keys counts: one attached through a link, a passive or view-only
+client, and `gui-bridge` (which does not set `upgrade_dialog` on attach)
+are sent nothing. An older client sets no `prompts`, so with only older
+clients attached the call answers `no_client`.
+
+Refused over a link (`forbidden`). Scope: `self`.
+
+## answer-prompt [#answer-prompt]
+
+Answer the open prompt for the person. Only a client attached right now can,
+with `human_nonce` from its attach reply and from a process outside every
+pane; anything else is `not_human`. The first answer wins.
+
+Params: `request_id` (required), `human_nonce` (required), `cancel`
+(optional bool: the person cancelled; it takes nothing else), `value` (input:
+one line, at most 4096 bytes), `ids` (pick: the rows chosen, one unless the
+prompt takes `multiple`), `other` (pick with `allow_other`: typed text).
+An answer the prompt does not offer, or a prompt that is not open, is
+`invalid_params`.
+
+Response:
+
+```json
+{"result": {"type": "prompt_answered", "request_id": "9f86d081884c7d65", "applied": true, "status": "answered"}}
+```
+
+## Following linked hosts [#following-linked-hosts]
+
+A daemon with a `[hosts]` table follows the agents and the Inbox of every
+linked host. For each host whose link is up it opens one connection over the
+link, calls `list-attention` with `host: "local"` there, and subscribes to
+`attention`, `agent-state`, `agent-message`, `session-created`,
+`session-closed`, `window-created` and `window-closed` from the listing's `seq`
+and `boot_id`. From then on:
+
+- The host's own items are mirrored into this Inbox (see
+  [list-attention](/docs/control-protocol/verbs-the-inbox-the-queue-and-review#list-attention)). Items the host mirrors from its own
+  hosts are not passed on: they are that machine's to report.
+- A burst of the host's agent and session events refreshes a cache of the
+  host's `list-sessions` and `list-agents` answers, then publishes
+  `host-changed` and pushes `MsgHostsChanged` to the attached clients.
+- With `subscribe` `hosts: true`, a subscriber also receives the host's
+  `agent-state`, `session-created` and `session-closed` events, with `host`
+  set, `session` and `window` cut to 128 bytes, and nothing else from the
+  host's event.
+
+When the link drops, the host's items are marked `stale` with `seen_at`, and
+`list-host-sessions` and `list-host-agents` answer from the cache with `stale`
+and `fetched_at`. On a redial the stream resumes from the last `seq` it
+delivered; a `gap` from the host, or a host that restarted, lists again.
+
+A host whose tuios has no `list-attention` or no resumable stream is followed
+by polling, as every host was before: `list-hosts` reports `events: "polling"`
+with an `events_note` that names the update, and the tuios client keeps its
+poll for it.
+
+Everything a host sends is data from another machine. Lines are bounded to 1
+MiB, an item's kind must be one this build knows and its id a short token,
+its text is cleaned and cut as a local summary is, a host holds at most 256
+items here, apart from this machine's so it cannot evict one of them, and the
+cache keeps at most 512 sessions and 2048 agent rows per host. Nothing a host
+sends runs a command, types into a pane, fires a hook or marks anything on
+this machine.
+
+## Reports from a pane on another machine [#reports-from-a-pane-on-another-machine]
+
+A window's process can run on another machine (`new-window` with `host`). Its
+reports travel back over a connection the owner opened, since the link is
+dialled one way:
+
+1. The owner sends `window`, its window id, with `open-pane`. The far daemon
+   exports it to the process as `TUIOS_PANE_ID` and returns `calls_token`.
+2. The owner calls `pane-calls` with `pane` and `token` on a new connection.
+   After the reply the connection carries requests from the far daemon,
+   `{"id":1,"verb":"set-agent-state","params":{...}}`, one per line, and the
+   owner answers each with `{"id":1,"result":{...}}` or
+   `{"id":1,"error":{...}}`, in any order.
+3. On the far machine, a call of `set-agent-state`, `set-agent-meta`,
+   `set-agent-session` or `report-agent-activity` with `window`,
+   `read-agent-messages` with `to`,
+   `send-agent-message` with `from`, or `wait-for` with condition
+   `agent-message` and `window`, set to the pane's id or window id, is sent to
+   the owner, and the owner's answer is the answer.
+
+How the grant is held to that:
+
+- The far daemon forwards only for a caller that runs in the pane: the pane's
+  process, a descendant of it, or a process on the pane's terminal, by the pid
+  the kernel gave for the connection. Anyone else naming the pane gets
+  `forbidden`. A platform that does not give the pid forwards nothing.
+- Only the verbs above cross; `wait-for` for anything but `agent-message` is
+  `forbidden`.
+- The owner runs each request as the window itself: `session` and the
+  addressing param are overwritten with the window's own, `transcript_path`,
+  `harness_pid`, `human_nonce`, `from_host` and `any_session` are dropped,
+  `send-agent-message` from anyone but the window is `forbidden`, and the call
+  runs as a caller inside a pane, so it cannot act as the person. A far daemon
+  that writes its own requests gets no more than the pane's process would.
+- `send-agent-message` may attach only paths in the session's stash, as on
+  the link: its process and the far daemon are on the other machine, so a
+  path names a file on the owner they cannot see. Any other path is
+  `invalid_params` before it is looked at, so the answer does not say whether
+  the file exists on the owner.
+- `wait-for` runs on the owner with `timeout` capped at one hour, whatever the
+  request said, and ends when the channel it came on ends. The owner does not
+  wait for calls in flight before it opens the next channel.
+- `pane-calls` needs the token, which only the owner saw. At most 16 calls per
+  pane are in flight, and lines are bounded to 1 MiB.
+
+An owner from before this sends no `window`, and the far daemon exports no
+`TUIOS_PANE_ID` and answers a call naming the pane id with
+`protocol_mismatch`. A far daemon from before this refuses `open-pane` with
+`invalid_params`, because it checks every request against its schema and its
+`open-pane` has no `window`. Nothing is spawned by that refusal and the
+connection still takes requests, so the owner sends `open-pane` again on it
+without `window`. The pane opens as before, with no `calls_token`, and the
+owner opens no channel.
+
+## A pane that outlives its link [#a-pane-that-outlives-its-link]
+
+`open-pane` with `"resumable": true` asks the far daemon to keep the pane
+through a dropped connection. The far daemon decides for how long, from its
+own `hosted_grace` for the asking machine (ten minutes by default, `"0"` for
+none, at most a day), and says so in the reply:
+
+```json
+{"id": 1, "result": {"type": "pane", "pane": "f2c1...", "calls_token": "...", "resume_token": "9e0a...", "grace": 600}}
+```
+
+With no grace given there is no `resume_token`, and the pane ends with its
+connection as it always did. With one, the far daemon reads the process's
+output whether or not a connection is attached, keeps the last 64 KB, and
+counts every byte. When the connection drops it waits `grace` seconds. The
+asking daemon reattaches on a new connection:
+
+```json
+{"id": 1, "verb": "open-pane", "params": {"resume": {"pane": "f2c1...", "token": "9e0a...", "offset": 18234}}}
+```
+
+`offset` is how many bytes of output it has received. The reply is
+`{"type":"pane","pane":...,"resumed":true,"gap":false,"grace":600}`, and after
+it the connection carries what was missed from `offset` on, then the live
+stream, exactly as after an open. `gap` is true when more was missed than the
+ring holds; the whole ring is sent then. A wrong token is `forbidden`, and a
+pane whose process exited or whose grace ran out is `unknown_pane`: both are
+final. A reattach closes a connection still attached to the pane.
