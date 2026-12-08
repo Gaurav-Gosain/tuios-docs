@@ -18,6 +18,7 @@ import { Wordmark } from "@/components/brand";
 import { CompanyStrip } from "@/components/home/company-strip";
 import { ExplodedHero } from "@/components/home/exploded-hero";
 import { InstallTabs } from "@/components/home/install-tabs";
+import { NewOnMain } from "@/components/home/new-on-main";
 import { SupportSection } from "@/components/home/support-section";
 import { JsonLd, personLd } from "@/components/json-ld";
 import { HeroTilly } from "@/components/tilly-3d/tilly-3d";
@@ -246,6 +247,8 @@ export default function HomePage() {
           .
         </p>
       </section>
+
+      <NewOnMain release={latestTag ?? undefined} />
 
       <section className="mx-auto w-full max-w-6xl px-4 pt-24 md:px-6 md:pt-32">
         <SectionHeading
