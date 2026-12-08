@@ -91,7 +91,10 @@ const rows: Row[] = [
 
 export function NewOnMain({ release }: { release?: string }) {
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 pt-24 md:px-6 md:pt-32">
+    <section
+      id="new-on-main"
+      className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-24 md:px-6 md:pt-32"
+    >
       <div className="mx-auto max-w-2xl text-center">
         <p className="font-mono text-fd-primary text-sm">New on main</p>
         <h2 className="mt-3 font-bold text-2xl text-fd-foreground md:text-3xl">

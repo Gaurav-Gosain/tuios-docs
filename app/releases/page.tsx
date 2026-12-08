@@ -77,6 +77,16 @@ export default async function ReleasesIndex() {
           .
         </p>
         <FeedLinks rss={feeds.releases.rss} atom={feeds.releases.atom} />
+        <p className="mt-4 text-fd-muted-foreground text-sm">
+          The next release is not out yet.{" "}
+          <Link
+            href="/#new-on-main"
+            className="text-fd-foreground underline decoration-fd-primary/50 underline-offset-4 hover:decoration-fd-primary"
+          >
+            See what is on main now
+          </Link>
+          .
+        </p>
       </header>
 
       <ol className="relative">
