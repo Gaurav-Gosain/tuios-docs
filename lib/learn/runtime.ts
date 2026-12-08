@@ -370,6 +370,37 @@ let bootQueue: Promise<unknown> = Promise.resolve();
 // Numbers each terminal for the key log.
 let terminals = 0;
 
+// softwareWebgl reports whether WebGL runs without a GPU, as SwiftShader or
+// llvmpipe. There the browser reads every WebGL frame back to the CPU, and
+// canvas 2D draws a frame 8 to 14 times cheaper. Checked once per page.
+let softwareGl: boolean | undefined;
+function softwareWebgl(): boolean {
+  if (softwareGl !== undefined) return softwareGl;
+  const probe = (attrs?: WebGLContextAttributes) => {
+    const c = document.createElement("canvas");
+    const gl = (c.getContext("webgl2", attrs) ??
+      c.getContext("webgl", attrs)) as WebGLRenderingContext | null;
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = info
+      ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL))
+      : "";
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return { gl: !!gl, name };
+  };
+  try {
+    const any = probe();
+    if (!any.gl) softwareGl = false;
+    else if (
+      /swiftshader|llvmpipe|softpipe|software|basic render/i.test(any.name)
+    )
+      softwareGl = true;
+    else softwareGl = !probe({ failIfMajorPerformanceCaveat: true }).gl;
+  } catch {
+    softwareGl = false;
+  }
+  return softwareGl;
+}
+
 /** Start a fresh tuios in `host`. */
 export function bootTuios(
   host: HTMLElement,
@@ -391,7 +422,8 @@ async function boot(
 
   const fonts = manifest.fonts ?? DEFAULT_FONTS;
   const prefer =
-    new URLSearchParams(location.search).get("renderer") ?? "webgl";
+    new URLSearchParams(location.search).get("renderer") ??
+    (softwareWebgl() ? "canvas" : "webgl");
   const vtgl = prefer === "vtgl" ? await loadVtgl(manifest) : undefined;
   // Keys the page sends itself, in place of the terminal. Set once tuios runs.
   let sendKeys: (bytes: string) => void = () => {};
