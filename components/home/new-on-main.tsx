@@ -1,4 +1,4 @@
-import { ArrowRight, Blocks, Cable } from "lucide-react";
+import { AppWindow, ArrowRight, Blocks, Cable } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -44,25 +44,6 @@ const rows: Row[] = [
         The rail groups your panes by repository. Each project lists its panes,
         and an agent that waits shows its state on the row. After an update,
         tuios shows the release notes once.
-      </>
-    ),
-  },
-  {
-    title: "guios, the Mac app",
-    badge: "Not released yet",
-    href: "/docs/guios",
-    more: "guios",
-    frame: {
-      src: "guios",
-      width: 1440,
-      height: 900,
-      alt: "guios on macOS: the agents view with two approvals that need you and one agent ready for review.",
-    },
-    body: (
-      <>
-        guios is a desktop app for macOS. It attaches to the same daemon and
-        sessions as the terminal client. It shows your agents, their changes and
-        their thread, and it sends native notifications from the Inbox.
       </>
     ),
   },
@@ -135,7 +116,18 @@ export function NewOnMain({ release }: { release?: string }) {
           </article>
         ))}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Card
+            icon={<AppWindow />}
+            title="guios, the Mac app"
+            badge="Not released yet"
+            href="/docs/guios"
+            more="guios"
+          >
+            guios is a desktop app for macOS. It attaches to the same daemon and
+            sessions as the terminal client. It shows your agents, their changes
+            and their thread, and it sends native notifications from the Inbox.
+          </Card>
           <Card
             icon={<Blocks />}
             title="tuios and Rex"
