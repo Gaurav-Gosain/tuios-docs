@@ -110,13 +110,18 @@ jobs:
           cache-dependency-path: .tuios/go.sum
 
       # build.sh finds bubbletea, creack/pty and sip in the module cache with
-      # go list -m, which does not download them. It needs brotli too.
+      # go list -m, which does not download them. It needs brotli too, and
+      # pyftsubset (fonttools with brotli) to cut the fonts to the characters
+      # tuios draws. The last two lines show the cut: about 290 KB a font.
       - name: Build the tuios engine for /learn
         if: steps.learn.outputs.cache-hit != 'true'
         run: |
           command -v brotli >/dev/null || sudo apt-get install -y brotli
+          pipx install fonttools && pipx inject fonttools brotli || echo "::warning::fonttools did not install, so the /learn fonts ship whole"
           (cd .tuios && go mod download)
           .tuios/cmd/tuios-wasm/build.sh "$PWD/.learn-build"
+          echo "pyftsubset: $(command -v pyftsubset)"
+          ls -l .learn-build/fonts
 
       - name: Copy the engine into public/learn
         run: bun scripts/learn-engine.mjs .learn-build --check
