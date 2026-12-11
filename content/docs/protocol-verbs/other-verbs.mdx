@@ -6,9 +6,9 @@ icon: Braces
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
 
 ## `agent-message-receipts` <Since verb="agent-message-receipts" /> [#agent-message-receipts]
 
@@ -405,6 +405,20 @@ List the paste buffers, newest first. A yank in copy mode adds one, and so does 
 {"id":1,"verb":"list-buffers"}
 ```
 
+## `list-pipe-panes` <Since verb="list-pipe-panes" /> [#list-pipe-panes]
+
+List the pane pipes that run now, across every session.
+
+No params.
+
+| Result field | Type      | Description                                                         |
+| ------------ | --------- | ------------------------------------------------------------------- |
+| `pipes`      | \[]object | One entry per pipe: window, kind, started\_at, and path or command. |
+
+```json
+{"id":1,"verb":"list-pipe-panes","params":{}}
+```
+
 ## `list-push` <Since verb="list-push" /> [#list-push]
 
 List the phones registered with register-push, and the daemon's VAPID public key. A phone's endpoint is shown only as its origin. Only the person, by the rules of register-push.
@@ -657,6 +671,45 @@ Write an image for a pane this machine runs for another machine, and answer with
 {"id":1,"verb":"paste-pane-image","params":{"pane":"f2c1","token":"<from the open-pane reply>","content":"iVBORw0KGgo="}}
 ```
 
+## `pipe-pane` <Since verb="pipe-pane" /> [#pipe-pane]
+
+Send the raw bytes a pane prints to a file or to a command, as tmux pipe-pane does. A file pipe has a size cap: a full file moves to NAME.1, the older files move up by one, and the oldest past keep is deleted. A command runs in the pane's folder, in a process group of its own. A pane has one pipe: a new one replaces it. The pane title carries a log badge while the pipe runs. The files hold everything the pane prints while it runs.
+
+| Param       | Type   | Required | Default | Description                                                                                                                                         |
+| ----------- | ------ | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session`   | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                            |
+| `window`    | string |          |         | Window id or name. Omit to target the focused window.                                                                                               |
+| `out`       | string |          |         | The log file, absolute or starting with \~, made with mode 0600. An existing file is appended to. Over a link, held to the file verbs' write rules. |
+| `log`       | bool   |          | `false` | Log to a new file in the folder \[daemon] pane\_log\_dir names.                                                                                     |
+| `command`   | string |          |         | The shell command to pipe to, at most 4096 bytes.                                                                                                   |
+| `input`     | bool   |          | `false` | Type what the command prints into the pane (tmux -I).                                                                                               |
+| `output`    | bool   |          | `false` | Send the pane's output to the command (tmux -O). The default when input is not set.                                                                 |
+| `toggle`    | bool   |          | `false` | When the pane has a pipe, stop it and start none (tmux -o).                                                                                         |
+| `max_bytes` | int    |          | `0`     | The size of one log file, between 4096 and 1073741824. 0 uses \[daemon] pane\_log\_max\_mb.                                                         |
+| `keep`      | int    |          | `0`     | How many full files to keep, 1 to 20. 0 uses \[daemon] pane\_log\_keep.                                                                             |
+
+| Result field | Type   | Description                                                                                     |
+| ------------ | ------ | ----------------------------------------------------------------------------------------------- |
+| `window`     | string | The id of the pane.                                                                             |
+| `kind`       | string | file or command.                                                                                |
+| `path`       | string | The file written, for a file pipe.                                                              |
+| `max_bytes`  | int    | The size of one file, for a file pipe.                                                          |
+| `keep`       | int    | How many full files are kept, for a file pipe.                                                  |
+| `command`    | string | The command, for a command pipe.                                                                |
+| `input`      | bool   | The command's output goes to the pane as input.                                                 |
+| `output`     | bool   | The pane's output goes to the command.                                                          |
+| `started_at` | string | When the pipe started, RFC 3339 in UTC.                                                         |
+| `bytes`      | int    | The bytes sent, once the pipe has ended.                                                        |
+| `reason`     | string | Why the pipe ended: stopped, replaced, the end of the pane or of the command, or a write error. |
+
+```json
+{"id":1,"verb":"pipe-pane","params":{"session":"work","window":"build","out":"~/build.log"}}
+```
+
+```json
+{"id":2,"verb":"pipe-pane","params":{"session":"work","window":"build","command":"grep --line-buffered ERROR >> ~/errors.txt"}}
+```
+
 ## `place-agent` <Since verb="place-agent" /> [#place-agent]
 
 Pick the machine for a new agent, this one or a linked one, and say why. A machine is left out when the agent is not installed, signed in or free of a usage limit there, it has no checkout of the repository, its memory is full, it is at its cap, or for a card it has no link back. Of the rest the most spare cores wins; a tie goes to the checkout, then this machine. Starts nothing. Refused over a link.
@@ -697,7 +750,7 @@ Pick the machine for a new agent, this one or a linked one, and say why. A machi
 
 ## `plugin-cell` <Since verb="plugin-cell" /> [#plugin-cell]
 
-Set or clear one dock cell of the calling plugin. Only a process of a native plugin that holds the ui grant may call it, and the manifest must name the cell in \[\[cell]]. The daemon keeps the text until the plugin changes it or stops. At most 8 changes a second for one plugin.
+Set or clear one dock cell of the calling plugin. Only a process of a native plugin that holds the ui grant may call it, and the manifest must name the cell in \[\[cell]]. The daemon keeps the text until the plugin changes it or stops. The dock shows at most 8 changes a second for one plugin. A later change shows when that second ends.
 
 | Param    | Type   | Required | Default | Description                                                                                                                                                       |
 | -------- | ------ | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -715,7 +768,7 @@ Set or clear one dock cell of the calling plugin. Only a process of a native plu
 {"id":1,"verb":"plugin-cell","params":{"id":"status","text":"CI ok","action":"open"}}
 ```
 
-## `plugin-confirm` [#plugin-confirm]
+## `plugin-confirm` <Since verb="plugin-confirm" /> [#plugin-confirm]
 
 Ask the person whether a process inside a pane may make a change to which plugins run. The daemon shows a dialog on every attached client of this machine, with the plugin as the daemon reads it: where it comes from, what it runs and its grants. Only a key the person presses in that dialog answers it. A Yes gives a token that the trust verbs of that change take, for that plugin, from the same pane, for 10 minutes. No, Esc, two minutes without an answer, or no client that shows the dialog refuse it. A plugin that asks for admin, a plugin's own process and a call over a link are refused without a dialog. A caller outside every pane gets needed false and no token.
 
@@ -738,7 +791,7 @@ Ask the person whether a process inside a pane may make a change to which plugin
 
 ## `plugin-notify` <Since verb="plugin-notify" /> [#plugin-notify]
 
-Show the person a notification under the calling plugin's name. Only a process of a native plugin that holds the ui grant may call it. At most 8 changes a second for one plugin, shared with plugin-cell.
+Show the person a notification under the calling plugin's name. Only a process of a native plugin that holds the ui grant may call it. At most 8 a second for one plugin, shared with the changes of plugin-cell.
 
 | Param   | Type   | Required | Default | Description                                                                       |
 | ------- | ------ | -------- | ------- | --------------------------------------------------------------------------------- |
@@ -753,7 +806,7 @@ Show the person a notification under the calling plugin's name. Only a process o
 {"id":1,"verb":"plugin-notify","params":{"text":"The build failed","level":"error"}}
 ```
 
-## `port-connect` [#port-connect]
+## `port-connect` <Since verb="port-connect" /> [#port-connect]
 
 Connect to a TCP port on this machine's loopback (127.0.0.1, then ::1) and turn this connection into that TCP connection. After the reply, every byte written here reaches the port and every byte the port sends comes back. Send nothing until the reply has arrived. Over a link it needs open, as exec does. tuios forward sends it.
 
@@ -1201,6 +1254,33 @@ The connection stays open after the reply when `mode` is `sink` or `source`.
 
 ```json
 {"id":1,"verb":"speed-test","params":{"mode":"ping"}}
+```
+
+## `stop-pipe-pane` <Since verb="stop-pipe-pane" /> [#stop-pipe-pane]
+
+Stop a pane's pipe. Answers once the file is closed or the command has ended.
+
+| Param     | Type   | Required | Default | Description                                                                                                              |
+| --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `session` | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+| `window`  | string |          |         | Window id or name. Omit to target the focused window.                                                                    |
+
+| Result field | Type   | Description                                                                                     |
+| ------------ | ------ | ----------------------------------------------------------------------------------------------- |
+| `window`     | string | The id of the pane.                                                                             |
+| `kind`       | string | file or command.                                                                                |
+| `path`       | string | The file written, for a file pipe.                                                              |
+| `max_bytes`  | int    | The size of one file, for a file pipe.                                                          |
+| `keep`       | int    | How many full files are kept, for a file pipe.                                                  |
+| `command`    | string | The command, for a command pipe.                                                                |
+| `input`      | bool   | The command's output goes to the pane as input.                                                 |
+| `output`     | bool   | The pane's output goes to the command.                                                          |
+| `started_at` | string | When the pipe started, RFC 3339 in UTC.                                                         |
+| `bytes`      | int    | The bytes sent, once the pipe has ended.                                                        |
+| `reason`     | string | Why the pipe ended: stopped, replaced, the end of the pane or of the command, or a write error. |
+
+```json
+{"id":1,"verb":"stop-pipe-pane","params":{"session":"work","window":"build"}}
 ```
 
 ## `stop-recording` <Since verb="stop-recording" /> [#stop-recording]
