@@ -67,6 +67,8 @@ tuios cp tuios://buildbox/logs/app.log ./
 
 A relative path on the server is under the home folder of the user.
 
+A copy that a lost connection cuts goes on from where it stopped. When the target already has a file with the same bytes, tuios sends nothing. tuios checks each file with SHA-256 at the end.
+
 ### A slow link
 
 Two flags of `tuios connect` help on a slow or far link. Both are experimental.
@@ -77,6 +79,26 @@ Two flags of `tuios connect` help on a slow or far link. Both are experimental.
 | `--predict off\|on\|always` | Shows typed text before the server echoes it, underlined until the echo comes. `on` shows it when the round trip is longer than 30 ms. A key that the server does not echo in time goes away. |
 
 `--log FILE` adds a line to the file for each lost and each new connection.
+
+### Measured on a bad link [#measured]
+
+I compared `tuios connect` with ssh, mosh and Eternal Terminal on an emulated link. The table shows the time from a key to the screen at a prompt, p50 of 100 keys.
+
+| Link | ssh | mosh | Eternal Terminal | TRP | TRP with `--predict --state-sync` |
+|---|---|---|---|---|---|
+| LAN | 3.0 ms | 10.8 ms | 2.7 ms | 3.6 ms | 2.4 ms |
+| 50 ms | 53.6 ms | 63.0 ms | 53.1 ms | 53.3 ms | 2.6 ms |
+| 150 ms, 1% loss | 153.2 ms | 190.4 ms | 153.0 ms | 153.4 ms | 1.5 ms |
+
+- On a LAN, the first screen comes in 51 ms with both flags, and in 524 ms with ssh (median of 4).
+- mosh comes back faster after a 10 second outage: 0.2 s, and 0.9 to 2.0 s for TRP.
+- Without `--state-sync`, TRP falls behind on a pane that prints a lot over a bad link. Use `--state-sync` on such a link.
+
+The method and every number are in [perf.md](https://github.com/Gaurav-Gosain/tuios/blob/main/docs/perf.md).
+
+### Images [#images]
+
+A kitty image in a pane goes to the client by hash. The server sends the bytes of an image one time, and the client keeps them. An image that a pane shows while the connection is down arrives when the client comes back.
 
 ## Security model
 
@@ -92,6 +114,20 @@ The client checks the server key against the pin on every connection. When the k
 - `--pin SHA256:...` gives the pin by hand. Get it with `tuios server pin` on the server. The client keeps the pin only after a connection succeeds.
 
 The client keeps the pins in `known_pins` in the state folder of tuios. When the key of a server changes, the client refuses to connect. Check the new key with `tuios server pin` on the server. Then run `tuios connect --forget HOST[:PORT]` and connect again.
+
+### Node ids [#node-ids]
+
+The node id of a server is its public key, in 52 characters of base32. `tuios server --listen` prints it. After the first connection, the client keeps the node id and the address in `known_nodes`. Then connect by node id:
+
+```bash
+tuios connect tuios://NODE/work
+```
+
+A node id URI has no port. The client refuses a node id that it does not keep, so a node id link reaches only a server that you reached before. `tuios connect --forget tuios://NODE` drops the node.
+
+### The key exchange [#key-exchange]
+
+A tuios client uses only the hybrid post-quantum key exchange `X25519MLKEM768`. The server prefers it, and also accepts plain X25519 from a client that has no ML-KEM.
 
 ### The client key
 
@@ -112,7 +148,11 @@ Give TRP access only to keys that you would give an SSH login.
 
 ### Resume
 
-After a lost connection, the client sends a resume token. The token works only with the key that got it, and only after the client proves that key again.
+When the connection drops, the server keeps the session for 24 hours by default, so a laptop that sleeps for a night resumes. Set the time with `tuios server --hold`, such as `--hold 168h`, or with `daemon.trp_hold_minutes`. A hold of 0 keeps the session until the server stops. The server keeps a held session only in memory.
+
+While a client is cut off, a `send-keys` on the server does not wait for that client.
+
+After a lost connection, the client sends a resume token. The token works only with the key or the agent token that got it, and only after the client proves that key or gives that token again.
 
 ## Agent tokens
 
@@ -126,6 +166,15 @@ tuios server token list
 tuios server token revoke ID
 ```
 
+The Settings page does the same in Daemon, Agent tokens. Make a token on a form, copy it one time, and open a token to revoke it.
+
+On the other machine, give the token in place of a key, in the environment or in a file:
+
+```bash
+TUIOS_TRP_TOKEN=tt1_... tuios connect --pin SHA256:... tuios://buildbox --call list-sessions
+tuios connect --token-file ~/.config/ci/tuios-token tuios://buildbox/work
+```
+
 - A token names pane grants (`read`, `write`, `mail`, `fan`, `respond`, `files`, `task`, `admin`, as `tuios pane-grants` describes them) and TRP streams (`attach`, `transfer`, `forward`).
 - `attach` and `transfer` reach past the grants, so they need `admin`. A token with `admin` cannot be bound to a session.
 - Every other grant reaches the session of its holder, as for a pane, so it needs `--session`.
@@ -134,15 +183,12 @@ tuios server token revoke ID
 - Only you, or a pane that holds `admin` and every grant of the token, can make or revoke a token. You cannot do it over a host link.
 - A token expires after 1 hour by default, and after 30 days at most.
 
-<Callout type="info" title="Tokens and the TRP server">
-The TRP server does not take agent tokens yet. This is the first part of the work.
-</Callout>
+When you revoke a token, or it expires, the server ends its sessions within one second.
 
 ## Limits
 
 - The host links, the rail and the host menus of tuios still use SSH.
 - A client attaches to one machine. The client does not see the hosts of that machine.
-- While a client is cut off and its session is held, a `send-keys` on the server can wait for that client.
-- The server ends a session that has no connection for 10 minutes.
+- A restart of the server ends every session that it holds.
 
 Every flag is in [`tuios server`](/docs/cli-reference/commands-for-other-machines#tuios-server) and [`tuios connect`](/docs/cli-reference/commands-for-other-machines#tuios-connect).
