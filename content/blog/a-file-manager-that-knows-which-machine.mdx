@@ -1,0 +1,53 @@
+---
+title: A file manager that knows which machine your pane is on
+description: tuios 0.14 has a Files view. It opens on the machine where the pane runs, copies between machines with one key, and never replaces a file you already have.
+date: '2026-12-22'
+author: Gaurav Gosain
+tags: [sessions]
+---
+
+{/* Draft. Set the date to the week after the v0.14.0 tag. */}
+
+Most of my day is split between my laptop and a couple of machines that run the long jobs. tuios has been able to run a pane on another machine for a while now, and the rail has had a files section for a while too. But moving a file between machines still meant a plain shell and `scp`, and the bit I kept tripping over was which machine a path was even on.
+
+So 0.14 has a Files view. `Ctrl+B f` opens it, full screen, on the folder of the focused pane. The bit that matters: it opens on the machine where that pane runs. If the pane is a shell on `build`, you're looking at `build`'s disk, not your laptop's.
+
+<Shot
+  name="release-0140-files"
+  framed
+  width={2038}
+  height={1414}
+  alt="The Files view with two sides. Both sides show the project folder. The right side has the keys, and its rows internal and web are marked. A dot marks the folder internal, which holds a change."
+/>
+
+## Two sides, two machines
+
+Press `\` and you get a second side. Each side has its own machine, folder, sort and filter, and `M` picks the machine for the side that has the keys. The picker lists every linked machine with its round trip, and also the hosts in your `~/.ssh/config` that aren't tuios hosts yet. Picking one of those opens the same add sheet as `tuios hosts add`, so you can go from "I want a file off that box" to looking at it without leaving the view.
+
+Then it's the usual two-pane file manager stuff: `x` marks a row, `c` copies the marks to the other side, `m` moves them. Tabs are `+`, `[` and `]`. If you'd rather use the mouse, drag the rows. On one machine a drop moves, between machines it copies, and `Alt` flips that. Hold the rows over a folder for a moment and it opens, so you can dig into a deep tree without letting go.
+
+## Copies you can trust
+
+A copy between machines goes through the same transfer engine as `tuios cp`. Each file is checked with SHA-256 when it lands, and a move only removes the source after that check passes. A copy that a dropped link cuts picks up from where it stopped, and if a file with that name is already there, the copy asks you first.
+
+While a copy runs, the file shows up in the folder it's going to before it lands, with a bar and a rate, and "checked" in the time column for a few seconds once it's done. I like being able to see the thing arrive instead of staring at a spinner.
+
+## Never replace a file
+
+This one took a second pass. The first version of rename and paste checked that the target name was free, then renamed. That's a classic race: if something creates that name between the check and the rename, `rename` happily replaces it. And a copy wrote straight into the final name, so a copy that failed halfway left a cut file behind with the right name on it.
+
+Now a rename uses a call that refuses to replace: `renameat2` with `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS, and `MoveFileEx` without the replace flag on Windows. A copy writes to a temporary file in the target folder, syncs it, and renames it into place the same way. If the name got taken at the last moment, a paste just picks the next free name. And `u` undoes the last rename, move, trash or new folder.
+
+## Git marks
+
+In a git repository each changed file gets its status letter, and a folder that holds a change gets a dot. `space` on a changed file shows its hunks in quick look, with who made each one, and `v` opens the review right on that file. The rail's files section got the same marks.
+
+Those marks don't poll. A read runs when you arrive at a folder or when something in it changes, with one `git status` limited to that folder, a 3 second timeout and an output cap. An agent that writes nonstop costs a few reads a second, not a busy loop.
+
+## Try it
+
+```bash
+tuios update         # or your package manager
+```
+
+Then `Ctrl+B f` in any pane, and `\` for the second side. The [Files view docs](/docs/files-view) have every key. If something about it trips you up, open an issue, I'd really like to hear how people use it across machines.
