@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e1f9a7fafbde5893f871de29880ce16934047b82. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CLI_REFERENCE.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
+This page is one part of `docs/CLI_REFERENCE.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/CLI_REFERENCE.md). The [CLI Reference](/docs/cli-reference) page lists every part.
 
 ## Remote Control Commands [#remote-control-commands]
 
@@ -25,8 +25,8 @@ attached and whichever window has the focus. Without `-w` they go to the
 attached client as if the person pressed them, which drives the window manager
 or the focused window; with no client attached they go to the focused window.
 
-From inside a pane, `-w` is required. A pane does not send keys into a pane
-that waits on a prompt (`needs_input`). To answer that prompt, pass
+From inside a pane, `-w` is required unless that pane has the focus. A pane
+does not send keys into a pane that waits on a prompt (`needs_input`). To answer that prompt, pass
 `--allow-blocked`. It also needs the `respond` grant. You, outside every pane,
 are held to neither rule.
 
@@ -116,8 +116,9 @@ Nothing in the argument is interpreted, so spaces, quotes and punctuation
 arrive as typed. A trailing newline is the Enter that runs the line, which
 makes this one call where `send-keys` needs two.
 
-From inside a pane, `-w` is required, and a pane does not type into a pane on
-`needs_input` without `--allow-blocked`, as for `send-keys`.
+From inside a pane, `-w` is required unless that pane has the focus. A pane
+does not type into a pane on `needs_input` without `--allow-blocked`, as for
+`send-keys`.
 
 **Usage:**
 
@@ -226,7 +227,7 @@ command that has flags of its own, or tuios reads them as its own flags:
 **Flags:**
 
 - `-s, --session <name>`: Target session (default: this pane's session, else the most recently active)
-- `--workspace <n>`: Workspace to open the window on (default: the calling pane's workspace, else the one the session shows)
+- `--workspace <n|new>`: Workspace to open the window on (default: the calling pane's workspace, else the one the session shows). `new` picks the first empty workspace, as the `+` button does
 - `--cwd <dir>`: Directory to start the shell in (default: your directory when you run it in a pane, else the focused pane's)
 - `--no-focus`: Leave the focus where it is
 - `--host <name>`: Run the window's process on this machine from the `[hosts]` table (default: this machine)
@@ -237,7 +238,7 @@ command that has flags of its own, or tuios reads them as its own flags:
 - `--wait`: Wait for the program to exit, print nothing, and exit with its status. A program that a signal stopped gives 128 plus the signal number
 - `--timeout <ms>`: With `--wait`: milliseconds to wait before failing (default: no limit)
 - `--shell-integration <auto|off>`: Prompt marks in this pane's bash or zsh (default: `[shell] integration`). No effect on a window that runs a command. See [Shell integration](/docs/configuration/display-mouse-and-shell#shell-integration)
-- `--rex <target>`: Run a shell of a Rex server in the window: `local`, a host on the tailnet, `host[:port]`, `http://host:port` or `unix:///path`. Not on Windows. See [Rex shells in tuios panes](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md#rex-shells-in-tuios-panes)
+- `--rex <target>`: Run a shell of a Rex server in the window: `local`, a host on the tailnet, `host[:port]`, `http://host:port` or `unix:///path`. Not on Windows. See [Rex shells in tuios panes](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/REX.md#rex-shells-in-tuios-panes)
 - `--rex-block <id>`: With `--rex`: open this running Rex shell again, with its screen and scrollback
 
 **Output:**
@@ -250,6 +251,12 @@ a1b2c3d4  build
 That id prefix, and the name, are what `-w` accepts everywhere else. With
 `--print-id` the output is the full id alone, for `id=$(tuios new-window build --print-id)`.
 
+With `--workspace new`, the line ends with the workspace that tuios used:
+
+```
+a1b2c3d4  build  workspace 3
+```
+
 **Examples:**
 
 ```bash
@@ -260,6 +267,10 @@ tuios new-window
 tuios new-window build
 tuios send-text -w build 'go build ./...
 '
+
+# Open a window on the first empty workspace, then add a second window there
+ws=$(tuios new-window editor --workspace new --json | jq -r .workspace)
+tuios new-window logs --workspace "$ws"
 
 # Run the tests beside you, and read the output if they fail
 tuios new-window tests --no-focus --keep-open --wait -- go test ./... ||
@@ -281,9 +292,9 @@ tuios new-window --rex local
 tuios new-window --rex local --rex-block block:01a2...
 ```
 
-### `tuios rex` [#tuios-rex]
+### `tuios rex` <Since command="rex" /> [#tuios-rex]
 
-List, open, start and close the shells of Rex servers. See [Rex sessions in tuios](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/REX.md#rex-sessions-in-tuios).
+List, open, start and close the shells of Rex servers. See [Rex sessions in tuios](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/REX.md#rex-sessions-in-tuios).
 
 ```bash
 tuios rex ls                 # the Rex servers, their sessions and blocks
@@ -356,7 +367,7 @@ esc in window mode to close one by hand, or close it like any other pane.
 To keep shells in a box between shows, use the scratch terminal
 (`Ctrl+B g`), a small layout of panes. It comes back hidden after a daemon
 restart. See
-[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/SESSIONS.md#the-scratch-terminal). To put a command in a popup
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/SESSIONS.md#the-scratch-terminal). To put a command in a popup
 on a key of its own, use a `[[keybindings.command]]` entry. See
 [KEYBINDINGS.md](/docs/keybindings/panes-panels-and-workspaces-part-2#command-keys).
 
@@ -563,7 +574,7 @@ and every resize at its real time. It runs in the daemon until `stop`, the
 
 A recording holds everything the pane prints while it runs. Nothing is
 recorded unless you ask, the file is made readable by you only, and the keys
-typed into the pane are not recorded. See [PANE\_RECORDING.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/PANE_RECORDING.md).
+typed into the pane are not recorded. See [PANE\_RECORDING.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/PANE_RECORDING.md).
 
 **Usage:**
 
@@ -602,6 +613,60 @@ tuios record-pane stop -w build
 
 # Play it
 asciinema play build.cast
+```
+
+### `tuios pipe-pane` <Since command="pipe-pane" /> [#tuios-pipe-pane]
+
+Send the raw bytes a pane prints to a log file or to a shell command, as tmux
+`pipe-pane` does. The daemon does the work, so the pipe goes on after the
+command returns and after every client detaches. A log file has a size cap: a
+full file moves to `FILE.1`, the older files move up by one, and the oldest past
+`--keep` is deleted. With no file, `--log` or command, `pipe-pane` stops the
+pane's pipe. A pane has one pipe, and a new one replaces it.
+
+A log holds everything the pane prints while it runs. Nothing is logged unless
+you ask, and the files are made readable by you only. See
+[PANE\_LOGGING.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/PANE_LOGGING.md).
+
+**Usage:**
+
+```bash
+tuios pipe-pane -f FILE [flags]
+tuios pipe-pane --log [flags]
+tuios pipe-pane [flags] COMMAND
+tuios pipe-pane [-s SESSION] [-w WINDOW]
+tuios pipe-pane --list [--json]
+```
+
+**Flags:**
+
+- `-s, --session <name>`: Target session (default: the session of this pane, else the most recently active)
+- `-w, --window <window>`: Target window by name or ID (default: the focused pane)
+- `-f, --file <file>`: Log to this file. A relative path is taken from the current folder. An existing file is appended to
+- `--log`: Log to a new file in the folder `daemon.pane_log_dir` names
+- `-I, --input`: Type what the command prints into the pane
+- `-O, --output`: Send the pane's output to the command (the default)
+- `-o, --toggle`: Stop the pipe the pane has and start none, as tmux `pipe-pane -o` does
+- `--max-size <size>`: The size of one log file, such as `8MiB` (default `daemon.pane_log_max_mb`)
+- `--keep <n>`: How many full log files to keep, 1 to 20 (default `daemon.pane_log_keep`)
+- `--list`: List the pipes that run
+- `--json`: Output the result as JSON
+
+While a pane has a pipe, its title shows `[log]`, and `list-windows --json`
+gives the pane `"logging": true`. The `toggle_pane_log` key (<kbd>leader</kbd> <kbd>t</kbd> <kbd>o</kbd>) does `pipe-pane -o --log` on the focused pane.
+
+**Examples:**
+
+```bash
+# Log the focused pane, then stop
+tuios pipe-pane -f build.log
+tuios pipe-pane
+
+# Log the pane named build to the default folder, 4 MiB files, two kept
+tuios pipe-pane -w build --log --max-size 4MiB --keep 2
+
+# Keep only the lines with ERROR
+tuios pipe-pane -w build 'grep --line-buffered ERROR >> ~/errors.txt'
 ```
 
 ### `tuios close-workspace` <Since command="close-workspace" /> [#tuios-close-workspace]
@@ -703,7 +768,7 @@ tuios ask-human 'Which region?' -o us -o eu --no-wait
 tuios ask-human --request-id 9f86d081884c7d65
 ```
 
-### `tuios prompt` [#tuios-prompt]
+### `tuios prompt` <Since command="prompt" /> [#tuios-prompt]
 
 Ask the person for a line of text or a choice, in the command palette of
 every client attached on this machine, and print the answer.
@@ -910,10 +975,10 @@ name alone. Some of them:
 | `hide_window_buttons`                                               | `true`, `false`                                                                                                      | Hide window buttons                                                                                                                                                                              |
 | `window_button_style`                                               | `pill`, `dots`                                                                                                       | How the window controls are drawn. On the left, the pill order is close, zoom, minimize, so close sits at the outer corner                                                                       |
 | `window_button_position`                                            | `right`, `left`                                                                                                      | Which end of the title bar they sit on                                                                                                                                                           |
-| `background`                                                        | `off`, `theme`, a colour                                                                                             | Background painted on every surface not set on its own: panes, desktop, window chrome, dock and rail (default `off`)                                                                             |
+| `background`                                                        | `off`, `theme`, a colour                                                                                             | Background of every surface that has no background of its own: panes, desktop, pane chrome, dock and rail (default `off`)                                                                        |
 | `pane_background`                                                   | `off`, `theme`, a colour, or empty                                                                                   | Background behind pane content where the program left the default; empty follows `background`                                                                                                    |
 | `desktop_background`                                                | `off`, `theme`, a colour, or empty                                                                                   | Background behind and between panes; empty follows `background`                                                                                                                                  |
-| `window_chrome_background`                                          | `off`, `theme`, a colour, or empty                                                                                   | Background under pane borders and title bars, which keep their own ink; empty follows `background`                                                                                               |
+| `window_chrome_background`                                          | `off`, `theme`, a colour, or empty                                                                                   | Background of pane borders and title bars, which keep their own ink. Empty follows `background`                                                                                                  |
 | `dock_background`                                                   | `off`, `theme`, a colour, or empty                                                                                   | Background under the dock; empty follows `background`                                                                                                                                            |
 | `appearance.sidebar.background`                                     | `off`, `theme`, a colour, or empty                                                                                   | Background under the rail; empty follows `background`                                                                                                                                            |
 | `hints.all_panes`                                                   | `true`, `false`                                                                                                      | The hints key puts labels on all panes on the workspace, not only on the focused pane (default `false`)                                                                                          |
@@ -1009,7 +1074,7 @@ tuios wait-for <condition> [flags]
 - `--timeout <ms>`: Milliseconds to wait before giving up (default: 30000)
 - `--any-session`: For `agent-state`: watch every session on the daemon, including ones created during the wait. Takes no `--session` or `--window`, and the result names the session that matched
 - `--command-seq <N>`: For `command-finished` with `--window`: match once the pane has finished more than N commands. Read N from `list-windows --json` before starting the command
-- `--select <selector>`: For `agent-state`: watch the agent panes a [selector](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/AGENT_STATE.md#selectors) matches, in every session, including panes that open during the wait. Takes no `--session`, `--window` or `--any-session`
+- `--select <selector>`: For `agent-state`: watch the agent panes a [selector](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#selectors) matches, in every session, including panes that open during the wait. Takes no `--session`, `--window` or `--any-session`
 - `--every`: With `--select`: wait until at least one pane matches and every matched pane is in one of the `--until` states
 - `--json`: Output result as JSON
 
@@ -1141,11 +1206,11 @@ needs `open` in the host's policy, as `new-window --host` does. `--host` takes
 no `-s` or `-w`. With `--json`, the result carries `host`, `stdout`, `stderr`,
 `exit`, `signal`, `timed_out` and `duration_ms`.
 
-### `tuios bar-status` [#tuios-bar-status]
+### `tuios bar-status` <Since command="bar-status" /> [#tuios-bar-status]
 
 Print what your agents need from you as one JSON line, for a status bar. The
 line has the fields a Waybar custom module reads: `text`, `alt`, `tooltip`
-and `class`. See [STATUS\_BAR.md](https://github.com/Gaurav-Gosain/tuios/blob/e1f9a7fafbde5893f871de29880ce16934047b82/docs/STATUS_BAR.md) for Waybar and the Omarchy bar.
+and `class`. See [STATUS\_BAR.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/STATUS_BAR.md) for Waybar and the Omarchy bar.
 
 `class` and `alt` are the same word: `needs-you` (an approval, a question or
 a plan waits, or an agent failed), `mail`, `working`, `review` (a finished
