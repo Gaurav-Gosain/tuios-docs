@@ -1,0 +1,245 @@
+---
+title: v0.14.0
+description: 'A Files view that works across machines, a review that knows who wrote each line, an easier first start, Settings for every key, tuios in Rex, and the first experimental build of tuios://.'
+summary: 'The Files view, a review that knows who wrote each line, the Simple profile, Settings for every key, tuios in Rex, and experimental tuios://.'
+date: '2026-12-11'
+author: Gaurav Gosain
+---
+
+{/* Set the date to the day of the tag before this page merges. */}
+
+tuios 0.14.0 is the largest release so far: about 1,700 commits and over 540 pull requests since v0.13.3. You can now manage files on any of your machines in a Files view, and see who wrote each line in the review. A new user can pick simple controls and use the mouse for everything. The Settings page edits every key of `config.toml`, and tuios works inside Rex. The release also has the first experimental build of `tuios://`, a new protocol that connects two machines over QUIC.
+
+This release fixes security issues that people reported in private. I recommend it to everyone. Read [Security](#security) first.
+
+## Install
+
+```bash
+brew install tuios                     # Homebrew (macOS, Linux)
+yay -S tuios-bin                       # AUR (tuios-web-bin for the web server)
+nix run github:Gaurav-Gosain/tuios     # Nix
+curl -fsSL https://raw.githubusercontent.com/Gaurav-Gosain/tuios/main/install.sh | bash
+go install github.com/Gaurav-Gosain/tuios/cmd/tuios@v0.14.0
+docker run -it --rm ghcr.io/gaurav-gosain/tuios:v0.14.0
+```
+
+A binary installed by the script or from an archive updates with `tuios update`.
+
+Upgrading from v0.13.1 or later is live on macOS and Linux. Install the new version, then run `tuios daemon upgrade`. Every program in your panes keeps running. The first client of the new version shows the release notes once. Set `[startup] release_notes = false` to turn that off ([#2834](https://github.com/Gaurav-Gosain/tuios/pull/2834)).
+
+## Before you upgrade
+
+- **`tuios-web` needs a password on 127.0.0.1.** Give it `--random-password`, `--password-file` or `TUIOS_WEB_PASSWORD`. Use `--no-auth` only on a machine where you are the only user ([#2341](https://github.com/Gaurav-Gosain/tuios/pull/2341)).
+- **`clear` keeps the scrollback.** The screen clears, and copy mode still scrolls back to the output from before the clear. tmux does the same ([#2337](https://github.com/Gaurav-Gosain/tuios/pull/2337)).
+- **`ctrl+p` belongs to the command palette.** tuios drops the old `inbox_up` and `inbox_down` defaults that a v0.12 config file still lists ([#2222](https://github.com/Gaurav-Gosain/tuios/pull/2222)).
+- **No live move back.** An older tuios cannot take over from a v0.14.0 daemon. To go back to v0.13.x, run `tuios restart-server` ([#1677](https://github.com/Gaurav-Gosain/tuios/pull/1677)).
+- **Go 1.27.3 to build.** `go install` and a build from source need Go 1.27.3 or later.
+
+## Security
+
+This release fixes issues that people reported in private. The details and the credits go here when the advisories are published.
+
+{/* Fill this section from the published advisories before the page merges. */}
+
+## Highlights
+
+### The Files view
+
+<Shot
+  name="release-0140-files"
+  framed
+  width={2038}
+  height={1414}
+  alt="The Files view with two sides. Both sides show the project folder. The right side has the keys, and its rows internal and web are marked. A dot marks the folder internal, which holds a change."
+  caption="Ctrl+B f opens the Files view. Backslash shows a second side."
+/>
+
+`Ctrl+B f` opens the Files view: a full screen file manager for the folder of the focused pane. It opens on the machine where that pane runs ([#2563](https://github.com/Gaurav-Gosain/tuios/pull/2563), [#2603](https://github.com/Gaurav-Gosain/tuios/pull/2603)).
+
+- Show one side or two with `\`, and open more tabs with `+` ([#2566](https://github.com/Gaurav-Gosain/tuios/pull/2566)).
+- Mark rows with `x`. Copy them to the other side with `c`, or move them with `m`. The other side can be on another machine. Press `M` to pick the machine ([#2568](https://github.com/Gaurav-Gosain/tuios/pull/2568), [#2607](https://github.com/Gaurav-Gosain/tuios/pull/2607)).
+- Drag rows with the mouse, also out of the rail to your desktop ([#2622](https://github.com/Gaurav-Gosain/tuios/pull/2622), [#2678](https://github.com/Gaurav-Gosain/tuios/pull/2678)).
+- See what changed in a repository. `space` shows the hunks of a changed file, and `v` opens the review on it ([#2578](https://github.com/Gaurav-Gosain/tuios/pull/2578), [#2642](https://github.com/Gaurav-Gosain/tuios/pull/2642)).
+- Rename, paste and copy never replace a file, and `u` undoes the last change ([#3042](https://github.com/Gaurav-Gosain/tuios/pull/3042)).
+
+See [The Files view](/docs/files-view).
+
+### A review that knows who wrote each line
+
+<Shot
+  name="review"
+  width={2548}
+  height={1858}
+  href="/shots/review.webp"
+  alt="The review: a list of changed files on the left and a diff on the right, with keys for notes, hunks and files."
+  caption="Ctrl+B v opens the review of the focused pane's repository."
+/>
+
+The review (`Ctrl+B v`) now says who made each hunk: an earlier turn of an agent, the turn that runs now, or you ([#2569](https://github.com/Gaurav-Gosain/tuios/pull/2569), [#2570](https://github.com/Gaurav-Gosain/tuios/pull/2570), [#2601](https://github.com/Gaurav-Gosain/tuios/pull/2601)).
+
+- It reads the diff again when a file changes, and follows the agent that writes ([#2565](https://github.com/Gaurav-Gosain/tuios/pull/2565), [#2572](https://github.com/Gaurav-Gosain/tuios/pull/2572)).
+- Show the hunks of some authors only ([#2573](https://github.com/Gaurav-Gosain/tuios/pull/2573)).
+- Revert a hunk, put it back, or open it in your editor ([#2574](https://github.com/Gaurav-Gosain/tuios/pull/2574)).
+- A note goes to the agent that made its line ([#2575](https://github.com/Gaurav-Gosain/tuios/pull/2575)).
+- Everything works with the mouse ([#2560](https://github.com/Gaurav-Gosain/tuios/pull/2560)).
+
+### An easier start
+
+<Shot
+  name="release-0140-simple"
+  framed
+  width={2038}
+  height={1414}
+  alt="tuios with the Simple profile. One pane shows the project folder. The dock at the bottom has the buttons Menu, New, Split, Close, Help and Settings."
+  caption='profile = "simple" puts a row of buttons in the dock, and the focus follows the mouse.'
+/>
+
+- On the first start, tuios asks how you want to use it: Simple, Keyboard or tmux keys ([#2278](https://github.com/Gaurav-Gosain/tuios/pull/2278)).
+- `profile = "simple"` gives a short menu in plain words, buttons in the dock, and focus that follows the mouse ([#2269](https://github.com/Gaurav-Gosain/tuios/pull/2269), [#2273](https://github.com/Gaurav-Gosain/tuios/pull/2273), [#2617](https://github.com/Gaurav-Gosain/tuios/pull/2617)).
+- The palette, the first start and the help know tmux words ([#2335](https://github.com/Gaurav-Gosain/tuios/pull/2335)).
+- The palette lists every action ([#2751](https://github.com/Gaurav-Gosain/tuios/pull/2751)). `Ctrl+B :` opens a command line. Type `new-window mon -- htop` and press Enter ([#2701](https://github.com/Gaurav-Gosain/tuios/pull/2701)).
+
+See [Getting started](/docs/getting-started).
+
+### Settings for every key
+
+<Shot
+  name="settings"
+  width={2548}
+  height={1858}
+  href="/shots/settings.webp"
+  alt="The Settings page with a search for theme. Rows from the Appearance, Behavior, Daemon, Sidebar and Dock tabs match."
+  caption="Type in the Settings page to find a key on any tab."
+/>
+
+- The Settings page has a row for every key of `config.toml`, also lists and tables ([#2752](https://github.com/Gaurav-Gosain/tuios/pull/2752), [#2753](https://github.com/Gaurav-Gosain/tuios/pull/2753)).
+- Key modes keep a set of keys active with no leader until you turn them off ([#2263](https://github.com/Gaurav-Gosain/tuios/pull/2263)).
+- Every key of copy mode is a binding. Copy mode can also go to the previous prompt with `[`, set a mark with `m`, and add to the last copy with `a` ([#3010](https://github.com/Gaurav-Gosain/tuios/pull/3010), [#3013](https://github.com/Gaurav-Gosain/tuios/pull/3013), [#3015](https://github.com/Gaurav-Gosain/tuios/pull/3015), [#3017](https://github.com/Gaurav-Gosain/tuios/pull/3017)).
+
+### tuios in Rex
+
+<Shot
+  name="rex-rail-view"
+  width={1366}
+  height={888}
+  alt="The tuios rail as Rex shows it. It lists the sessions rex and side, and an agent in side that needs you."
+  caption="The tuios rail and its agents, as Rex shows them."
+/>
+
+tuios now works with [Rex](https://www.superlogical.com/rex), a terminal multiplexer app. Run `tuios integration install rex` to start.
+
+- Rex blocks run as tuios panes, and tuios can be the backend of Rex ([#2681](https://github.com/Gaurav-Gosain/tuios/pull/2681), [#2722](https://github.com/Gaurav-Gosain/tuios/pull/2722)).
+- With `[rex] bridge = true`, focus, workspaces, swaps, float and minimize stay in step ([#2731](https://github.com/Gaurav-Gosain/tuios/pull/2731), [#2742](https://github.com/Gaurav-Gosain/tuios/pull/2742), [#2788](https://github.com/Gaurav-Gosain/tuios/pull/2788)).
+- The rail, the Inbox and the theme of tuios are in Rex. Answer a waiting agent from Rex ([#2257](https://github.com/Gaurav-Gosain/tuios/pull/2257), [#2682](https://github.com/Gaurav-Gosain/tuios/pull/2682), [#2743](https://github.com/Gaurav-Gosain/tuios/pull/2743), [#2770](https://github.com/Gaurav-Gosain/tuios/pull/2770)).
+
+See [Rex](/docs/rex).
+
+### Other machines
+
+- `tuios forward HOST:PORT` makes a port on a linked machine reachable here ([#2409](https://github.com/Gaurav-Gosain/tuios/pull/2409)).
+- A `localhost` link in a pane of another machine opens through a forward to that machine ([#2818](https://github.com/Gaurav-Gosain/tuios/pull/2818)).
+- The Ports list shows every port forward. Open it with `Ctrl+B t P` ([#2863](https://github.com/Gaurav-Gosain/tuios/pull/2863)).
+- A path in a pane of another machine opens on that machine, or here as a read-only copy ([#2744](https://github.com/Gaurav-Gosain/tuios/pull/2744), [#2824](https://github.com/Gaurav-Gosain/tuios/pull/2824)).
+- After a daemon restart, a window from another machine opens there again when its link is up ([#3075](https://github.com/Gaurav-Gosain/tuios/pull/3075)).
+
+See [Remote hosts](/docs/remote-hosts).
+
+### The agents view
+
+<Shot
+  name="agents-view"
+  width={1768}
+  height={1332}
+  alt="The agents view: agents in the groups Needs you, Working and Idle, and the thread of the selected agent."
+  caption="Ctrl+B i opens the agents view."
+/>
+
+- Reply markers such as `[[Done]]` show as pills ([#2230](https://github.com/Gaurav-Gosain/tuios/pull/2230), [#2251](https://github.com/Gaurav-Gosain/tuios/pull/2251)).
+- Mermaid and TML blocks show as pictures in the thread and in quick look ([#2252](https://github.com/Gaurav-Gosain/tuios/pull/2252), [#2311](https://github.com/Gaurav-Gosain/tuios/pull/2311)).
+- `P` pins an agent to the top of its group ([#2338](https://github.com/Gaurav-Gosain/tuios/pull/2338)).
+- The rail has a projects section that groups panes by repository ([#2832](https://github.com/Gaurav-Gosain/tuios/pull/2832)).
+- A program in a pane can ask you for a secret through the Inbox ([#2366](https://github.com/Gaurav-Gosain/tuios/pull/2366)).
+- New: the Mistral Vibe harness, Antigravity CLI threads, and agent detection on Windows ([#2224](https://github.com/Gaurav-Gosain/tuios/pull/2224), [#2501](https://github.com/Gaurav-Gosain/tuios/pull/2501), [#2635](https://github.com/Gaurav-Gosain/tuios/pull/2635)).
+
+See [The agents view](/docs/agent-inbox).
+
+### Programs that come back
+
+- A program can tell tuios how to bring it back after a restart, with OSC 7577. The protocol is also a Go library, `tuios.dev/progresume` ([#2543](https://github.com/Gaurav-Gosain/tuios/pull/2543), [#2544](https://github.com/Gaurav-Gosain/tuios/pull/2544)).
+- `tuios wait-for pid` and `tuios wait-for file` wait for a process or a file ([#2579](https://github.com/Gaurav-Gosain/tuios/pull/2579)).
+
+### Record and log
+
+- `Ctrl+B T v` records the whole screen to an asciicast file and PNG frames ([#2843](https://github.com/Gaurav-Gosain/tuios/pull/2843)).
+- `tuios pipe-pane` logs a pane to a file, or sends its output to a command, as in tmux ([#2836](https://github.com/Gaurav-Gosain/tuios/pull/2836)).
+- `Ctrl+B y` copies the output of the last command ([#2836](https://github.com/Gaurav-Gosain/tuios/pull/2836)).
+
+### Plugins and the look
+
+<Shot
+  name="gallery-ember"
+  width={2888}
+  height={1895}
+  href="/shots/gallery-ember.webp"
+  alt="tuios in the ember theme: three panes with code, a diff and the output of a test run."
+  caption="ember, one of five new themes."
+/>
+
+- The CI plugin shows the GitHub Actions builds of a repository in a pane ([#2532](https://github.com/Gaurav-Gosain/tuios/pull/2532), [#2539](https://github.com/Gaurav-Gosain/tuios/pull/2539), [#2540](https://github.com/Gaurav-Gosain/tuios/pull/2540), [#2542](https://github.com/Gaurav-Gosain/tuios/pull/2542)).
+- `tuios plugins install` shows a trust report before it asks ([#2838](https://github.com/Gaurav-Gosain/tuios/pull/2838)).
+- Five new themes: ember, boreal, plum, dune and fjord ([#2264](https://github.com/Gaurav-Gosain/tuios/pull/2264)).
+- `[appearance.chrome]` sets the accent and status colours, also with no theme ([#3054](https://github.com/Gaurav-Gosain/tuios/pull/3054)).
+- `tuios bar-status` prints one JSON line for Waybar and the Omarchy bar ([#2497](https://github.com/Gaurav-Gosain/tuios/pull/2497)).
+- `appearance.tiling_scheme = "columns"` keeps every column the same width ([#3008](https://github.com/Gaurav-Gosain/tuios/pull/3008)).
+
+## Experimental: tuios://
+
+`tuios://` (TRP) is off by default, and it can change in a later release. `tuios server --listen :7878` serves the daemon of one machine over QUIC, or over TLS on TCP when UDP is blocked. `tuios connect tuios://HOST/SESSION` attaches to it ([#2732](https://github.com/Gaurav-Gosain/tuios/pull/2732), [#2707](https://github.com/Gaurav-Gosain/tuios/pull/2707)).
+
+- A lost link resumes. The server keeps a cut-off session for 24 hours ([#3062](https://github.com/Gaurav-Gosain/tuios/pull/3062)).
+- `--predict` shows your typing before the echo comes back. `--state-sync` sends the newest screen to a client that falls behind ([#2780](https://github.com/Gaurav-Gosain/tuios/pull/2780), [#2779](https://github.com/Gaurav-Gosain/tuios/pull/2779)).
+- A cut `tuios cp` goes on from where it stopped ([#2849](https://github.com/Gaurav-Gosain/tuios/pull/2849)).
+- Agent tokens give a script on another machine only what you name. Make and revoke them on the Settings page ([#2872](https://github.com/Gaurav-Gosain/tuios/pull/2872), [#2873](https://github.com/Gaurav-Gosain/tuios/pull/2873), [#2876](https://github.com/Gaurav-Gosain/tuios/pull/2876)).
+- A tuios client uses only the hybrid post-quantum key exchange `X25519MLKEM768`. The server prefers it ([#3060](https://github.com/Gaurav-Gosain/tuios/pull/3060)).
+
+I compared `tuios connect` with ssh, mosh and Eternal Terminal on an emulated link ([#2905](https://github.com/Gaurav-Gosain/tuios/pull/2905)). The table shows the time from a key to the screen at a prompt, p50 of 100 keys.
+
+| Link | ssh | mosh | Eternal Terminal | tuios:// | tuios:// with `--predict --state-sync` |
+|---|---|---|---|---|---|
+| LAN | 3.0 ms | 10.8 ms | 2.7 ms | 3.6 ms | 2.4 ms |
+| 50 ms | 53.6 ms | 63.0 ms | 53.1 ms | 53.3 ms | 2.6 ms |
+| 150 ms, 1% loss | 153.2 ms | 190.4 ms | 153.0 ms | 153.4 ms | 1.5 ms |
+
+mosh still comes back faster after a 10 second outage: 0.2 s, against 0.9 to 2.0 s for `tuios://`. Without `--state-sync`, `tuios://` falls behind on a busy pane over a bad link. The method and every number are in [perf.md](https://github.com/Gaurav-Gosain/tuios/blob/main/docs/perf.md). Host links stay on SSH in this release. See [Remote over TRP](/docs/trp).
+
+`tuios-server`, the daemon with no TUI, is not in the release archives yet. Build it with `go build ./cmd/tuios-server` ([#2785](https://github.com/Gaurav-Gosain/tuios/pull/2785)).
+
+guios, the macOS app, and the phone app are coming. They are not part of this release.
+
+## Faster and lighter
+
+- A pane that floods goes to the client as frames of its screen. With 9 busy panes the client uses 57% less CPU ([#2541](https://github.com/Gaurav-Gosain/tuios/pull/2541), [#2552](https://github.com/Gaurav-Gosain/tuios/pull/2552)).
+- A held drag or a held prefix key no longer draws a frame each tick. A held title drag costs about 5 ms of client CPU a second, down from 57 to 69 ms ([#3002](https://github.com/Gaurav-Gosain/tuios/pull/3002)).
+- An idle client frees its canvas and gives spare memory back ([#2518](https://github.com/Gaurav-Gosain/tuios/pull/2518), [#2478](https://github.com/Gaurav-Gosain/tuios/pull/2478), [#2513](https://github.com/Gaurav-Gosain/tuios/pull/2513)).
+
+| | v0.13.3 | v0.14.0 |
+|---|---|---|
+| Idle daemon CPU, 3 shells | 0.05 to 0.2% | 0.05% |
+| Daemon start to first answer | 270 to 412 ms | 89 to 192 ms |
+
+{/* Copy the binary size rows from the final release notes. */}
+
+## Fixes
+
+- A command that runs out of memory in a pane no longer stops the daemon and every other pane ([#2268](https://github.com/Gaurav-Gosain/tuios/pull/2268)).
+- Kitty and sixel images come back after a session switch or an attach ([#2641](https://github.com/Gaurav-Gosain/tuios/pull/2641), [#2643](https://github.com/Gaurav-Gosain/tuios/pull/2643)).
+- A workspace keeps its layout over a stale push from another client ([#2654](https://github.com/Gaurav-Gosain/tuios/pull/2654), [#2658](https://github.com/Gaurav-Gosain/tuios/pull/2658)).
+- The terminal emulator follows the specs more closely: wraps, margins, origin mode, the alternate screen and OSC 4, 9, 99 and 133 ([#2935](https://github.com/Gaurav-Gosain/tuios/pull/2935), [#2949](https://github.com/Gaurav-Gosain/tuios/pull/2949), [#2965](https://github.com/Gaurav-Gosain/tuios/pull/2965), [#2975](https://github.com/Gaurav-Gosain/tuios/pull/2975), [#2919](https://github.com/Gaurav-Gosain/tuios/pull/2919), [#2923](https://github.com/Gaurav-Gosain/tuios/pull/2923)).
+
+The full list is in the [GitHub release](https://github.com/Gaurav-Gosain/tuios/releases/tag/v0.14.0).
+
+## Thanks
+
+Thank you to everyone who sent code: @abi-jha, @Gsirawan, @maciej-lech, @zoneblaze, @aloneangel45, @jihtsan, @knightb8, @badmagick329, @jonasws, @rayw-lab, @abhijit-s, @elinfante, @vvicaretti, @draarivpatel-ui, @markaacosta, @ege-arhan, @mjumelet, @helloworlddan and @YrFnS.
+
+And to everyone who reported a bug or asked for a feature: @valankar, @Smithx10, @maciej-lech, @sebapawlak, @km5es, @dennybaa, @cr2007, @bxm156, @FLT18355, @sbscan, @CallMeLaNN, @jfmainville, @lararosekelley, @flyinke, @rahulmehrotra1, @cognominal, @demetere, @kalyanoliveira and @tomasd.
