@@ -1,0 +1,75 @@
+---
+title: Pane logs
+description: Write everything a pane prints to a file, or send it to a command, as tmux pipe-pane does.
+icon: ScrollText
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Since command="pipe-pane" />
+
+A pane log is a file that holds the raw output of a pane: the text, the colour codes and the cursor moves. `cat` or `less -R` shows it with its colours.
+
+<Callout type="warn" title="A log holds everything the pane prints">
+A token that a command echoed, or a secret that a script printed, is in the file. tuios logs nothing until you ask. The files are readable by you only. Read a log before you share it.
+</Callout>
+
+## Turn a log on and off [#turn-a-log-on-and-off]
+
+Press <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>t</kbd> <kbd>o</kbd> in the pane. The first press starts a log in the pane log folder. The next press stops it. The palette has the same action.
+
+While a pane logs, its title shows `[log]`. The daemon writes the file, so a log goes on with no client attached.
+
+## tuios pipe-pane [#tuios-pipe-pane]
+
+```bash
+tuios pipe-pane -f build.log             # log the focused pane to build.log
+tuios pipe-pane -w build --log           # a new file in the pane log folder
+tuios pipe-pane -w build                 # stop the pipe of the pane named build
+tuios pipe-pane --list                   # show the pipes that run
+```
+
+A relative `-f` path starts in the folder you run the command in. tuios adds to a file that is already there.
+
+Give a shell command instead of a file to send the output to that command, as tmux `pipe-pane` does:
+
+```bash
+tuios pipe-pane -w build 'grep --line-buffered ERROR >> ~/errors.txt'
+tuios pipe-pane -I 'echo make test'      # types "make test" into the pane
+```
+
+- `-O` (the default) gives the pane's output to the command.
+- `-I` types what the command prints into the pane.
+- `-o` stops the pipe of a pane that has one, and starts no new pipe.
+
+A pane has one pipe. A new pipe replaces the old one. The [tmux shim](/docs/tmux-shim) runs `pipe-pane` with this command.
+
+## Size and rotation [#size-and-rotation]
+
+A log file holds at most `daemon.pane_log_max_mb` MiB (default 16). When the file is full, it moves to `NAME.1`, and the older files move up by one. tuios deletes the file past `daemon.pane_log_keep` (default 3). To read the output in order:
+
+```bash
+cat build.log.3 build.log.2 build.log.1 build.log > build-all.log
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `daemon.pane_log_dir` | `pane-logs` beside the daemon log | The folder for logs that the key and `--log` start |
+| `daemon.pane_log_max_mb` | 16 | The most MiB in one log file, up to 1024 |
+| `daemon.pane_log_keep` | 3 | How many full files a log keeps, up to 20 |
+
+The three options are on the Settings page, on the Daemon tab.
+
+## When a pipe ends [#when-a-pipe-ends]
+
+A pipe ends when you stop it, when the program in the pane exits, when the command exits, when the disk is full, or when the daemon stops or upgrades. Start a new log after an upgrade.
+
+A pipe never slows the pane. A daemon runs at most 32 pipes.
+
+## Who may log [#who-may-log]
+
+- Your own commands may write anywhere you may.
+- A linked machine needs `files` in its `[hosts]` policy.
+- A pane with strict grants needs the `admin` grant, because a pipe reads all that the pane prints.
+
+To replay a pane with its timing, use `tuios record-pane`. See [Screenshots](/docs/screenshots#record-the-screen) for a recording of the whole screen.
