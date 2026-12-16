@@ -18,6 +18,7 @@ import { Wordmark } from "@/components/brand";
 import { CompanyStrip } from "@/components/home/company-strip";
 import { ExplodedHero } from "@/components/home/exploded-hero";
 import { InstallTabs } from "@/components/home/install-tabs";
+import { LiveTuios } from "@/components/home/live-tuios";
 import { NewOnMain } from "@/components/home/new-on-main";
 import { SupportSection } from "@/components/home/support-section";
 import { JsonLd, personLd } from "@/components/json-ld";
@@ -247,6 +248,8 @@ export default function HomePage() {
           .
         </p>
       </section>
+
+      <LiveTuios />
 
       <NewOnMain release={latestTag ?? undefined} />
 
