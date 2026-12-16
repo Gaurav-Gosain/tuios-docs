@@ -27,6 +27,7 @@ export const importHost = "tuios.dev";
  */
 export const LIBRARIES: Readonly<Record<string, { dir: string }>> = {
   acp: { dir: "acp" },
+  glint: { dir: "glint" },
   harness: { dir: "harness" },
   loom: { dir: "loom" },
   nitpick: { dir: "nitpick" },
