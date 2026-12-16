@@ -1,4 +1,10 @@
-import { AppWindow, ArrowRight, Blocks, Cable } from "lucide-react";
+import {
+  AppWindow,
+  ArrowRight,
+  Blocks,
+  Cable,
+  Highlighter,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -44,6 +50,26 @@ const rows: Row[] = [
         The rail groups your panes by repository. Each project lists its panes,
         and an agent that waits shows its state on the row. After an update,
         tuios shows the release notes once.
+      </>
+    ),
+  },
+  {
+    title: "Time marks",
+    badge: "Next release",
+    href: "/docs/time-marks",
+    more: "Time marks",
+    frame: {
+      src: "time-marks",
+      light: "time-marks-light",
+      width: 1868,
+      height: 1340,
+      alt: "A shell pane with time marks on. Each command line ends with its start time, how long it ran and its exit code. A Claude Code turn shows when it started and how long it took.",
+    },
+    body: (
+      <>
+        Each command line shows when it started, how long it ran and its exit
+        code, at the right edge of the pane. An agent turn shows when it started
+        and when it finished. Press <code>Ctrl+B t m</code> to show them.
       </>
     ),
   },
@@ -116,7 +142,7 @@ export function NewOnMain({ release }: { release?: string }) {
           </article>
         ))}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <Card
             icon={<AppWindow />}
             title="guios, the Mac app"
@@ -139,6 +165,18 @@ export function NewOnMain({ release }: { release?: string }) {
             the Rex command palette, and Rex blocks show in the tuios rail. In
             backend mode, each Rex split is a tuios pane, and the pane keeps
             running when Rex stops.
+          </Card>
+          <Card
+            icon={<Highlighter />}
+            title="glint, a faster highlighter"
+            badge="Next release"
+            href="/docs/libraries/glint#try-it"
+            more="Try glint in your browser"
+          >
+            The diff view, the review view, quick look and code blocks now use
+            glint. It colours one line at a time from a small state, so an edit
+            colours only the lines that changed. The tuios binary is about 584
+            KiB smaller.
           </Card>
           <Card
             icon={<Cable />}
