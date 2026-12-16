@@ -13,3 +13,38 @@ go get tuios.dev/trp
 
 TRP is experimental. Its wire format can change between releases. The protocol, the commands and how to turn it on are on the
 [TRP page](/docs/trp). The API reference is on [pkg.go.dev](https://pkg.go.dev/tuios.dev/trp).
+
+## Other languages
+
+The tuios repository has three more clients of TRP, in `trp/sdk`. Each gives a program the same access as the local socket of tuios: the verbs, the events, and the output and input of panes. Each is experimental, at version 0.1.0, and passes the conformance checks of the codec.
+
+| SDK | Needs | Carrier | Install |
+|---|---|---|---|
+| [Python](https://github.com/Gaurav-Gosain/tuios/tree/main/trp/sdk/python) | Python 3.11, `aioquic`, `cryptography` | QUIC | `pip install -e trp/sdk/python` |
+| [Rust](https://github.com/Gaurav-Gosain/tuios/tree/main/trp/sdk/rust) | Stable Rust, tokio | QUIC (quinn and rustls) | A path dependency, not on crates.io |
+| [TypeScript](https://github.com/Gaurav-Gosain/tuios/tree/main/trp/sdk/typescript) | Node 24, no runtime dependency | TLS over TCP | Node runs the `.ts` files with no build step |
+
+```mermaid
+flowchart LR
+  py["Python SDK"] -->|QUIC| srv["tuios server --listen :7878"]
+  rs["Rust SDK"] -->|QUIC| srv
+  ts["TypeScript SDK"] -->|"TLS over TCP"| srv
+  srv --> d["tuios daemon"]
+```
+
+- Each SDK checks the server key against a pin, and signs in with an SSH key from ssh-agent or a key file.
+- Each SDK does the heartbeat, `ping`, and a resume with the resume token.
+- No SDK does screen state or 0-RTT data. The Python and Rust SDKs have no TCP fallback, so a server that refuses QUIC cannot take them. The TypeScript SDK has no QUIC, because Node has none.
+
+A Python client:
+
+```python
+import asyncio
+from tuios_trp import Client
+
+async def main():
+    async with await Client.connect("tuios://buildbox:7878/work", pin="SHA256:...") as c:
+        print(await c.call("list-windows", {"session": "work"}))
+
+asyncio.run(main())
+```

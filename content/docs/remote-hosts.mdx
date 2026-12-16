@@ -248,6 +248,30 @@ ssh_options = ["-J", "bastion"]
 
 `ssh_options` accepts only safe options, such as `-J`, `-p` and `-o Keyword=value`. TUIOS drops a host with a refused option, such as `ProxyCommand` or a port forward, and `tuios hosts` names the reason. Put such options in `~/.ssh/config`. See [Rules for ssh_options](/docs/configuration/other-tables#rules-for-ssh_options).
 
+### Link over TRP [#link-over-trp]
+
+A link can use [TRP](/docs/trp) in place of ssh. The host must run a TRP server (`tuios server --listen :7878`).
+
+```toml
+[hosts.build]
+addr = "me@build"
+transport = "trp"
+```
+
+1. Run `tuios connect build` one time over the ssh link. It keeps the pin of the server key.
+2. Set `transport = "trp"`. The link connects to `trp_addr`, or to the machine of `addr` on port 7878.
+3. Set `trp_addr` when `addr` is an ssh_config alias, for example `trp_addr = "buildbox:7878"`.
+
+The link signs in with the keys of your ssh agent and `~/.ssh`. The host must list one of them in its `authorized_keys`. A host with no pin, or with a server key that does not match the pin, is unreachable. The link does not go back to ssh.
+
+```mermaid
+flowchart LR
+  laptop["tuios on this machine"] -->|"transport = ssh (default)"| sshd["sshd on build"]
+  laptop -->|"transport = trp"| trp["tuios server on build, port 7878"]
+  sshd --> daemon["tuios daemon on build"]
+  trp --> daemon
+```
+
 A machine behind NAT is a reachability problem for ssh. Any tool that works as an ssh `ProxyCommand` in `~/.ssh/config` works here too. See [Configuration](/docs/configuration/other-tables#reaching-a-host-you-cannot-ssh-to-directly) for an example.
 
 ## Machines on a tailnet
@@ -319,6 +343,37 @@ After a laptop wakes from sleep, the connection under a link can be dead with no
 - The `retry-host` verb, such as `tuios call retry-host '{"host":"build"}'`, checks a link that is up at once, and ends it after one missed answer. On a link that is down, it starts the dial again from a wait of 1 second. A click on a session of that host in the rail does the same.
 
 An ssh master connection (`ControlMaster`) can outlive the network under it. The first dial after a dead link runs ssh with `-o ControlPath=none`, so it opens a connection of its own. A host that needs a password or a second factor fails that one dial. The dial after it uses the master again.
+
+## Switch a host off [#switch-a-host-off]
+
+Two switches act on one host and do not change the `[hosts]` table. The daemon keeps both, also after a restart. They work when you cannot edit the config file.
+
+| Switch | What it does |
+|---|---|
+| Disconnect | Closes the link and does not dial the host again. The rail shows the host as disconnected. Windows on the host lose their link, and mail for the host waits here. |
+| Mute | Keeps the link. The finished, errored and mail rows of the agents on the host stay out of the Inbox, its counts and its badge. Approvals, plans and questions still come through. |
+
+Right-click the row of the host in the rail, or type "a machine" in the command palette:
+
+<Shot
+  name="hosts-switches"
+  light
+  framed
+  width={1868}
+  height={1340}
+  alt="The command palette filtered by the words a machine. It lists Add a machine, Mute a machine in the Inbox, Unmute a machine in the Inbox, Connect a machine and Disconnect a machine."
+/>
+
+Or use a command:
+
+```bash
+tuios hosts disconnect build   # close the link until you connect it again
+tuios hosts connect build
+tuios hosts mute build         # keep its finished agents out of the Inbox
+tuios hosts unmute build
+```
+
+The actions are `host_disconnect`, `host_connect`, `host_mute` and `host_unmute`. They have no default key.
 
 ## Opening a session on a host
 
@@ -410,6 +465,31 @@ tuios new deploy --global
 ```
 
 A global session starts with no panes. Every way of making a pane in it (the key, the rail's `+`, the palette) asks which machine to run on. Turn the group off with `appearance.global_session = false`.
+
+## Show X11 programs from a host [#x11]
+
+A pane on a host has no `DISPLAY` by default, so an X11 program such as `xclock` fails there. Set `forward_x11` to show these programs on the display of this machine, as `ssh -X` does:
+
+```toml
+[hosts.build]
+addr = "gaurav@buildbox"
+forward_x11 = true
+```
+
+```mermaid
+flowchart LR
+  prog["xclock in a pane on build"] -->|"DISPLAY=localhost:10.0, fake cookie"| link["the link"]
+  link -->|"checks the fake cookie, uses the real one"| x["your X server here"]
+```
+
+- The link opens a display on the host, such as `localhost:10.0`. A pane that you open on the host after the link is up gets `DISPLAY` and `XAUTHORITY` for it.
+- The host listens on its loopback address only. It takes the first free display from 10, as sshd does. It closes the display when the link drops.
+- The host gets a fake cookie. This machine checks the fake cookie on each X connection and uses the real cookie for its own X server. The real cookie stays on this machine.
+- `forward_x11` alone forwards in untrusted mode, as `ssh -X` does. A program on the host cannot read other windows. This needs `xauth` on this machine.
+- Some programs do not work in untrusted mode. Set `forward_x11_trusted = true` to forward with your own cookie, as `ssh -Y` does. A program on the host can then read your screen and your keys. Use it only for a host that you trust.
+- The display is the display of the tuios daemon on this machine. A daemon with no display uses the display of a client that it follows. Set `x11_display`, such as `":0"`, to use a different display. On macOS with XQuartz, the `DISPLAY` path of XQuartz works.
+- The host must allow `x11` for this machine. It does by default. See [What another machine may do here](#what-another-machine-may-do-here).
+- `tuios hosts` shows the state, such as `X11 forwarding: On (untrusted)`, or why it is off.
 
 ## Scripting across machines
 
@@ -571,7 +651,7 @@ With `ssh_agent = "follow"` on both machines and agent forwarding on the link, a
 
 ## What another machine may do here
 
-The `[hosts]` table on the machine a link arrives at also says what the machine of that name may do there. With no entry, a linked machine may list, send mail, open sessions and panes, type into panes, and read and write files (`files`). Answering prompts for you (`respond`) is off unless you allow it:
+The `[hosts]` table on the machine a link arrives at also says what the machine of that name may do there. With no entry, a linked machine may list, send mail, open sessions and panes, type into panes, read and write files (`files`), and show X11 programs here (`x11`). Answering prompts for you (`respond`) is off unless you allow it:
 
 ```toml
 [hosts.laptop]
