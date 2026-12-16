@@ -24,6 +24,8 @@
  * viewer, as /in-the-wild/engine/<hash>/hearsay.wasm (see
  * scripts/in-the-wild-engine.mjs). The sketch playground runs a third:
  * /sketch-playground/engine/<hash>/sketch.wasm (see scripts/sketch-engine.mjs).
+ * The glint playground runs a fourth:
+ * /glint-playground/engine/<hash>/glint.wasm (see scripts/glint-engine.mjs).
  */
 
 /** The engine folder is named by the hash of its wasm, so it never changes. */
@@ -50,6 +52,7 @@ const ENGINES = [
   { prefix: "/learn/engine/", wasm: "tuios.wasm" },
   { prefix: "/in-the-wild/engine/", wasm: "hearsay.wasm" },
   { prefix: "/sketch-playground/engine/", wasm: "sketch.wasm" },
+  { prefix: "/glint-playground/engine/", wasm: "glint.wasm" },
 ] as const;
 
 /** The wasm name in an engine folder that engineWasm returned. */

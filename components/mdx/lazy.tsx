@@ -34,6 +34,9 @@ export const LayoutModes = dynamic(() =>
 export const ReviewWalkthrough = dynamic(() =>
   import("../docs/review-walkthrough").then((m) => m.ReviewWalkthrough),
 );
+export const GlintPlayground = dynamic(() =>
+  import("../docs/glint-playground").then((m) => m.GlintPlayground),
+);
 export const SketchPlayground = dynamic(() =>
   import("../docs/sketch-playground").then((m) => m.SketchPlayground),
 );

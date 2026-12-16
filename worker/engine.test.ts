@@ -26,6 +26,11 @@ describe("engineWasm", () => {
       "/sketch-playground/engine/3103a9fcf896/",
     ],
     ["/sketch-playground/engine/3103a9fcf896/tuios.wasm", null],
+    [
+      "/glint-playground/engine/3103a9fcf896/glint.wasm",
+      "/glint-playground/engine/3103a9fcf896/",
+    ],
+    ["/glint-playground/engine/3103a9fcf896/sketch.wasm", null],
     ["/sketch/engine/3103a9fcf896/sketch.wasm", null],
   ];
   for (const [path, want] of cases) {
