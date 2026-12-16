@@ -34,6 +34,7 @@ describe("libraryFor", () => {
     ["/progresume", "progresume"],
     ["/progresume/cmd/resume-wrap", "progresume"],
     ["/trp", "trp"],
+    ["/glint", "glint"],
     ["/trp/session", "trp"],
     ["/trpx", null],
     ["/nitpickx", null],
