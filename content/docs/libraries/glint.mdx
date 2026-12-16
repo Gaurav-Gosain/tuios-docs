@@ -1,0 +1,77 @@
+---
+title: glint
+description: A syntax highlighter for Go that scans one line at a time from a small state, with no regular expressions and no dependencies.
+icon: Highlighter
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+`tuios.dev/glint` highlights source code one line at a time. It has no dependencies outside the Go standard library and uses no regular expressions. tuios uses it in the diff view, the review view, quick look and code blocks.
+
+```bash
+go get tuios.dev/glint
+```
+
+<Callout type="info">glint is new. It has no tagged version yet, so `go get` takes the newest commit.</Callout>
+
+## Try it
+
+Paste code or pick an example. The gutter shows the time of each line, and the slowest line is marked. glint runs in this page, in a Web Worker, as WebAssembly built with TinyGo.
+
+<GlintPlayground />
+
+## Use it
+
+```go
+lang := glint.Detect("main.go", firstLine)
+var st glint.State
+var toks []glint.Token
+for _, line := range lines {
+	toks = toks[:0]
+	st, toks = lang.Line(st, line, toks)
+	for start, t := range glint.Spans(toks) {
+		fmt.Println(line[start:t.End()], t.Class().CSS())
+	}
+}
+```
+
+- `Lang.Line` scans one line from a `State` and returns the `State` for the next line.
+- A `Token` is four bytes: the end of the run and its `Class`. The tokens of a line cover every byte of the line.
+- `Class.CSS` gives the class name that chroma and Pygments use, such as `kd` or `s2`. Themes for chroma work with no change.
+- `Lang.Text` scans a whole text into a `Doc`. `Lang.TextParallel` scans a large text in chunks on more than one goroutine, and gives the same tokens.
+- A line in steady state costs no allocation.
+
+## Edit a line, scan less
+
+Keep the `State` at the start of each line. After an edit, scan again from the changed line. Stop when the new `State` at a line start equals the old one. A `State` is 8 bytes and compares with `==`.
+
+```mermaid
+flowchart LR
+  edit["Edit on line 40"] --> scan["Scan line 40 from the State kept for it"]
+  scan --> cmp{"Is the State at line 41 the same as before?"}
+  cmp -->|yes| stop["Stop: lines 41 and after keep their tokens"]
+  cmp -->|no| next["Scan line 41, then compare at line 42"]
+  next --> cmp
+```
+
+A block comment that you open on line 40 changes the `State` of the lines after it, so the scan goes on until the comment ends. A change inside one line stops after that line.
+
+## Languages
+
+`glint.Langs` lists the languages. `glint.ByName` finds a language by its name or by a chroma lexer name. `glint.Detect` finds a language from a file name and the first line of the file. The language list in the playground is the list of this version.
+
+The languages are data on a small set of scanners: C-like code, shell, config files (JSON, YAML, TOML, INI), Markdown, markup (HTML, XML, Vue) and Go templates. Embedded code, such as a fenced block in Markdown, a script in HTML or JSX in TypeScript, uses the scanner of its own language.
+
+## Accuracy
+
+The `bench` module of glint compares glint and chroma on public source files. The reference is the tree-sitter highlight of each file. See [glint/bench](https://github.com/Gaurav-Gosain/tuios/tree/main/glint/bench).
+
+## Credits
+
+The design takes ideas from crayon, the highlighter in [twig pull request 25](https://github.com/sam0uly/twig/pull/25) by sam0uly (Apache-2.0). glint contains no code from crayon. The ideas are these:
+
+- Scan one line at a time from a small state, with no regular expressions.
+- Keep each language as data on a shared scanner.
+- Score the output against tree-sitter highlights.
+
+The API reference is on [pkg.go.dev](https://pkg.go.dev/tuios.dev/glint).
