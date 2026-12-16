@@ -1,0 +1,101 @@
+---
+title: cell
+description: A terminal cell buffer with interned styles, a row diff and an encoder that writes only the bytes that changed.
+icon: Grid3x3
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+`tuios.dev/cell` keeps a screen as cells and writes it to a terminal. A cell is 8 bytes. Styles live once in a table. The encoder compares each frame with the last one and writes only what changed. It finds scrolled rows and moves them with a scroll region.
+
+```bash
+go get tuios.dev/cell
+```
+
+<Callout type="info">cell is new. It has no tagged version yet, so `go get` takes the newest commit. tuios itself does not use cell yet.</Callout>
+
+## Use it
+
+```go
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"tuios.dev/cell"
+)
+
+func main() {
+	tab := cell.NewTable()
+	buf := cell.NewBuffer(40, 3, tab)
+	enc := cell.NewEncoder(cell.DefaultCaps)
+
+	title := tab.Style(cell.Style{Fg: cell.RGB(122, 162, 247), Attrs: cell.Bold})
+	plain := tab.Style(cell.Style{})
+
+	var out []byte
+	for i := range 3 {
+		buf.Clear()
+		buf.SetString(0, 0, "build", title)
+		buf.SetString(0, 1, fmt.Sprintf("step %d of 3", i+1), plain)
+		buf.Parse(0, 2, "\x1b[32mok\x1b[m", plain)
+		out = enc.Encode(out[:0], buf, cell.Cursor{})
+		os.Stdout.Write(out)
+		fmt.Fprintf(os.Stderr, "frame %d: %d bytes\n", i+1, len(out))
+	}
+}
+```
+
+The first frame writes the whole screen. The next frames write only the line that changed. A frame where nothing changed writes nothing.
+
+- A `Cell` is 8 bytes: a code point or cluster id, a style id, a width and flags.
+- A `Table` interns styles, grapheme clusters and hyperlinks. Buffers that you diff or blit into each other share one table.
+- A `Buffer` marks each row that it writes as dirty. `Blit` copies a rectangle and keeps wide characters whole.
+- `Encoder.Encode` appends the bytes for a frame to a slice that you own. In a steady frame it does not allocate.
+- `Buffer.Parse` reads a string with SGR colours and OSC 8 links into cells. `Cache` keeps parsed strings between frames, so a string from Lip Gloss costs a map lookup after the first frame.
+- `Caps` says what the terminal supports. `DefaultCaps` fits xterm-compatible terminals.
+
+The package has no Bubble Tea or Lip Gloss imports. It measures text with [cellstr](/docs/libraries/cellstr).
+
+## What the encoder writes
+
+- Cursor moves: the shortest of CUP, CR, CUF, CUB, CUD, LF and BS, or the cells in between when they already show the right content.
+- SGR changes: only the parts of the style that differ from the last cell.
+- EL and ECH for runs of blanks, and REP for runs of one character.
+- A scroll region with SU or SD when rows moved. The encoder hashes each row and pairs the rows of the old and new frame. It does this only when a quarter of the rows or more changed.
+- Synchronized output (mode 2026) around each frame that writes something.
+
+The encoder keeps a copy of the screen. Call `Invalidate` after other code writes to the terminal.
+
+## Numbers
+
+The `bench` module draws the same frames with cell and with Ultraviolet on a 207x55 screen. The scrolling log is 120x40. A test replays both outputs through the tuios terminal emulator and checks that the screens are the same.
+
+| Frame | Ultraviolet | cell | Bytes out (Ultraviolet / cell) | Allocations (Ultraviolet / cell) |
+|---|---|---|---|---|
+| Full redraw | 1402 us | 158 us | 8599 / 8654 | 3087 / 52 |
+| Spinner | 833 us | 43.4 us | 318 / 20 | 107 / 53 |
+| Scrolling log | 289 us | 15.6 us | 105 / 106 | 42 / 2 |
+| Palette open | 780 us | 66.0 us | 796 / 306 | 274 / 62 |
+
+The allocations on the cell side come from the scene code, which builds the frame text with `fmt.Sprintf`. A screen of 207x55 cells holds 207 KB with cell and 2767 KB with Ultraviolet.
+
+How the numbers were measured: `go test -bench 'Frame|Wrap|Cut|Width' -benchmem -count 8` in `cell/bench`, with Go 1.27, on a shared 16-core Linux machine under load. Each number is the fastest of 8 runs. The load moves the absolute times by about 20 percent. The ratios stay the same across runs. See [BENCH.md](https://github.com/Gaurav-Gosain/tuios/blob/main/cell/BENCH.md) for all the tables.
+
+## API overview
+
+| Name | Does |
+| --- | --- |
+| [`Cell`](https://pkg.go.dev/tuios.dev/cell#Cell) | One cell: content, style id, width and flags. |
+| [`Table`](https://pkg.go.dev/tuios.dev/cell#Table) | Interns styles, clusters and links. |
+| [`Style`](https://pkg.go.dev/tuios.dev/cell#Style), [`Color`](https://pkg.go.dev/tuios.dev/cell#Color) | Colours, attributes, underline style and link. |
+| [`Buffer`](https://pkg.go.dev/tuios.dev/cell#Buffer) | A grid of cells with a dirty bit for each row. |
+| [`Encoder`](https://pkg.go.dev/tuios.dev/cell#Encoder) | Turns buffers into terminal output. |
+| [`Cache`](https://pkg.go.dev/tuios.dev/cell#Cache) | Keeps parsed strings between frames. |
+
+The design notes are in [DESIGN.md](https://github.com/Gaurav-Gosain/tuios/blob/main/cell/DESIGN.md). The API reference is on [pkg.go.dev](https://pkg.go.dev/tuios.dev/cell).
+
+## Versions
+
+The module is at v0. The API can change between minor versions. The source is in the [cell folder](https://github.com/Gaurav-Gosain/tuios/tree/main/cell) of the tuios repository, under the MIT licence.
