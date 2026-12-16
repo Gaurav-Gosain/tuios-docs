@@ -1,0 +1,111 @@
+---
+title: cellstr
+description: Measure, cut and wrap terminal text in cells, in one pass, with the same widths as x/ansi.
+icon: Ruler
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+`tuios.dev/cellstr` measures, cuts and wraps text that goes to a terminal. It counts cells, not bytes or runes. Escape sequences have no width and stay in the result. Each function reads the string in one pass.
+
+```bash
+go get tuios.dev/cellstr
+```
+
+<Callout type="info">cellstr is new. It has no tagged version yet, so `go get` takes the newest commit. tuios itself does not use cellstr yet.</Callout>
+
+## Use it
+
+```go
+package main
+
+import (
+	"fmt"
+
+	"tuios.dev/cellstr"
+)
+
+func main() {
+	fmt.Println(cellstr.Width("\x1b[31m日本語\x1b[m"))
+	fmt.Println(cellstr.Cut("hello world", 6, "…"))
+	fmt.Println(cellstr.CutLeft("/home/me/dev/project", 10, "…"))
+	fmt.Println(cellstr.CutMiddle("abcdefghij", 5, "…"))
+
+	text := "Escape sequences have no width and stay in the result."
+	for _, line := range cellstr.Wrap(text, 20, cellstr.WrapOptions{}) {
+		fmt.Printf("%q %d\n", line, cellstr.Width(line))
+	}
+}
+```
+
+The program prints this:
+
+```text
+6
+hello…
+…v/project
+ab…ij
+"Escape sequences" 16
+"have no width and" 17
+"stay in the result." 19
+```
+
+- A cut string closes the colours and hyperlinks that it opened. A wrapped line opens again the styles that it carries.
+- A wide character or a grapheme cluster never splits.
+- `Cut` returns the input and does not allocate when the input fits.
+- Printable ASCII takes a fast path that checks eight bytes at a time.
+
+## Widths
+
+The widths come from the same tables and rules as `StringWidth` in `charmbracelet/x/ansi`. So the results match Lip Gloss and Ultraviolet. A test compares `cellstr.Width` with `ansi.StringWidth` on 2,677,919 strings: every code point, emoji sequences, combining marks, the Unicode grapheme break test, and 400,000 random strings with escape sequences and stray bytes. No string gives a different width. A fuzz test keeps the check going on new input.
+
+The width tables are copied from `clipperhouse/displaywidth` v0.11.0 (MIT). Grapheme clusters come from `clipperhouse/uax29`.
+
+## Numbers
+
+| Input | ansi.StringWidth | cellstr.Width |
+|---|---|---|
+| ASCII, 120 bytes | 2310 ns | 37.8 ns |
+| SGR-heavy, 200 cells | 4213 ns | 640 ns |
+| CJK and emoji | 3581 ns | 3324 ns |
+| Short, fits | 180 ns | 7.1 ns |
+
+| Cut to 40 cells | ansi.Truncate | cellstr.Cut |
+|---|---|---|
+| ASCII, 120 bytes | 3846 ns, 4 allocations | 404 ns, 1 |
+| SGR-heavy, 200 cells | 7954 ns, 7 | 2526 ns, 1 |
+| CJK and emoji | 8359 ns, 4 | 2074 ns, 1 |
+| Short, fits | 173 ns, 0 | 38.2 ns, 0 |
+
+| Wrap | ansi.Wrap | cellstr.Wrap |
+|---|---|---|
+| ASCII, 120 bytes | 1684 ns, 5 allocations | 843 ns, 3 |
+| SGR-heavy, 200 cells | 6814 ns, 7 | 4301 ns, 16 |
+| CJK and emoji | 7110 ns, 6 | 3067 ns, 4 |
+| Short, fits | 260 ns, 3 | 88.7 ns, 1 |
+
+How the numbers were measured: `go test -bench 'Frame|Wrap|Cut|Width' -benchmem -count 8` in `cell/bench`, with Go 1.27, on a shared 16-core Linux machine under load. Each number is the fastest of 8 runs. The load moves the absolute times by about 20 percent. The ratios stay the same across runs. See [BENCH.md](https://github.com/Gaurav-Gosain/tuios/blob/main/cell/BENCH.md) for all the tables.
+
+## API overview
+
+| Function | Does |
+|---|---|
+| [`Width(s)`](https://pkg.go.dev/tuios.dev/cellstr#Width) | The cells of `s`. Escapes and control bytes count as 0. |
+| [`Cut(s, n, tail)`](https://pkg.go.dev/tuios.dev/cellstr#Cut) | Keeps the first `n` cells, `tail` included. |
+| [`CutMeasured(s, n, tail)`](https://pkg.go.dev/tuios.dev/cellstr#CutMeasured) | `Cut`, and the width of the result. |
+| [`CutLeft(s, n, head)`](https://pkg.go.dev/tuios.dev/cellstr#CutLeft) | Keeps the last `n` cells, `head` included. |
+| [`CutMiddle(s, n, mid)`](https://pkg.go.dev/tuios.dev/cellstr#CutMiddle) | Keeps both ends and puts `mid` between them. |
+| [`Wrap(s, n, o)`](https://pkg.go.dev/tuios.dev/cellstr#Wrap) | Breaks `s` into lines of `n` cells, at spaces or at the limit. |
+| [`Graphemes(s)`](https://pkg.go.dev/tuios.dev/cellstr#Graphemes) | The printable clusters of `s` with their widths. |
+| [`Next(s)`](https://pkg.go.dev/tuios.dev/cellstr#Next) | The first token of `s`: size, width and kind. |
+| [`Strip(s)`](https://pkg.go.dev/tuios.dev/cellstr#Strip) | `s` without escapes and control bytes. |
+
+The API reference is on [pkg.go.dev](https://pkg.go.dev/tuios.dev/cellstr).
+
+## Where it fits
+
+[cell](/docs/libraries/cell) uses cellstr to measure text. cellstr needs only `clipperhouse/uax29` and the Go standard library.
+
+## Versions
+
+The module is at v0. The API can change between minor versions. The source is in the [cellstr folder](https://github.com/Gaurav-Gosain/tuios/tree/main/cellstr) of the tuios repository, under the MIT licence.
