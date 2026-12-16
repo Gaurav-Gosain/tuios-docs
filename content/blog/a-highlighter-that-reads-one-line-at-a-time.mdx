@@ -1,0 +1,80 @@
+---
+title: A highlighter that reads one line at a time
+description: tuios used chroma to colour code in diffs, quick look and the review view. I replaced it with glint, a small highlighter that scans each line from an 8-byte state, keeps every language as data, and runs a few hundred times faster.
+date: '2026-12-16'
+author: Gaurav Gosain
+tags: [performance]
+---
+
+tuios colours code in a lot of places now: the diff view, the review view, quick look, and code blocks in the agents view. For all of that I used [chroma](https://github.com/alecthomas/chroma), which is a great library and pretty much the default answer in Go. It also turned out to be one of the heavier things in the binary, and one of the slower things on screen.
+
+So I wrote a new one. It's called glint, it lives at `tuios.dev/glint`, and since this week it's what tuios uses everywhere. You can play with it right in your browser on [its docs page](/docs/libraries/glint#try-it). That's the real Go code, compiled to about 110 KB of WebAssembly, and it shows you how long each line took.
+
+![The glint playground on the docs page: a Go file, highlighted, with the time of each line in the gutter. The slowest line is marked.](/blog-media/a-highlighter-that-reads-one-line-at-a-time/playground.webp)
+
+## Why chroma was the wrong shape
+
+chroma is built like Pygments: every language is a set of regular expressions, and a lexer walks the whole text through them. That's flexible and it covers a huge number of languages. It's also a lot of work per byte, and it allocates a lot. On the files I tested, chroma made somewhere between a few hundred and over a million allocations per file.
+
+The bigger problem was the shape. A diff view or an editor doesn't care about the whole file. It cares about the 40 lines on screen, and about what happens when one of them changes. chroma has no notion of "start from line 300", so you either highlight everything again or you guess.
+
+## The idea: a line and a small state
+
+The trick I ended up with (and I'll credit where it came from in a second) is to make the highlighter a function of one line:
+
+```go
+st, toks = lang.Line(st, line, toks[:0])
+```
+
+You give it the state at the start of a line, and it gives you the tokens of that line plus the state at the start of the next one. The state is 8 bytes. It holds whatever is still open at the end of the line: a block comment and how deep it's nested, a string kind, a raw string, a heredoc and a hash of its delimiter, or which embedded language you're in (a script in HTML, a fenced block in Markdown, JSX inside TypeScript).
+
+Because the state is small and comparable with `==`, edits get cheap. Keep the state at each line start. After an edit, scan from the changed line, and stop as soon as the new state at a line start matches the old one. Type inside a line and you rescan one line. Open a block comment and you rescan until it closes.
+
+A token is 4 bytes too: where the run ends and its class. The tokens cover every byte of the line, so there's no start field and no gaps. In steady state a line costs zero allocations.
+
+## Languages as data
+
+The other half is that a language is mostly data. There's a small set of hand-written scanners, one per family:
+
+- C-like code (Go, Rust, TypeScript, Python, Java and friends)
+- shell (bash, zsh, fish, PowerShell, Makefile, Dockerfile)
+- config files (JSON, YAML, TOML, INI, nginx, HCL)
+- Markdown
+- markup (HTML, XML, Vue, templ)
+- Go templates
+
+Each language then fills in a spec: its comment markers, its string kinds, its number syntax, which bytes can be in a name, and its keywords by class. Adding a language is usually a table entry and a test, not a new lexer.
+
+No regular expressions run anywhere. Keywords for a language sit in one string, and a perfect hash finds them while the scanner reads the word, so a lookup is one probe and one compare. The scanner compares names eight bytes at a time and folds blanks into the token before them, so lines carry fewer tokens. The language table is static data too, so none of it runs at start-up.
+
+## Where the idea came from
+
+I didn't come up with the line-at-a-time design on my own. [sam0uly](https://github.com/sam0uly) built a highlighter called crayon for twig ([twig pull request 25](https://github.com/sam0uly/twig/pull/25)), and reading it is what got me going. Three ideas came from there: scan one line from a small state with no regular expressions, keep each language as data on a shared scanner, and score the output against tree-sitter. glint has no code from crayon, but it wouldn't exist without it, so thank you!
+
+That last idea matters a lot. "Looks right to me" is not a test for a highlighter. glint has a bench module that fetches a public corpus, asks tree-sitter how it would class each byte, and scores glint, chroma and crayon against that. Every language change runs through it.
+
+## The numbers
+
+{/* ROUND 2 NUMBERS: the final table and the graphic go here once round 2 lands. Fill from the bench output, then delete this comment. */}
+
+**[Placeholder: the final numbers table and the comparison graphic go here.]**
+
+The short version, from the second round:
+
+- glint is a few hundred times faster than chroma per line, with zero allocations per line.
+- Against crayon it's faster on most languages. Go is the exception, where glint is still about 12 percent slower, and I'd like to close that.
+- It covers 115 languages now. On the 24 newest ones, the average agreement with tree-sitter is 81.0 percent for glint, 74.1 for chroma and 67.4 for crayon.
+- The heap it keeps after first use went from 142 KB to 29 KB (crayon keeps 83 KB).
+- Dropping chroma and regexp2 from the default build made the tuios binary about 584 KiB smaller.
+
+## Trying it, and what's next
+
+chroma is still there behind a build tag (`-tags chroma`) for one more release, in case glint gets something badly wrong for you. If it does, I'd love an issue with the file, or even just the few lines that look off.
+
+If you want it in your own Go program:
+
+```bash
+go get tuios.dev/glint
+```
+
+It has no dependencies outside the standard library. Have fun with it, and do try the [playground](/docs/libraries/glint#try-it) :)
