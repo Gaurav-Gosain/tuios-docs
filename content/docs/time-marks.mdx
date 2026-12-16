@@ -1,0 +1,62 @@
+---
+title: Time marks
+description: Show when each command ran and when each agent turn started and finished, at the right edge of each pane.
+icon: Clock
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+Time marks show when each command ran and when each agent turn started and finished. The time shows at the right edge of the pane, on the line where the command or the turn started.
+
+<Callout type="info">Time marks are on tuios main. They are not in a release yet.</Callout>
+
+<Shot
+  name="time-marks"
+  light
+  framed
+  width={1868}
+  height={1340}
+  alt="A shell pane with time marks on. Each command line ends with its start time, how long it ran and its exit code. A Claude Code turn shows a prompt mark where it started and a done mark with its duration where it ended."
+/>
+
+## Turn them on and off
+
+- Press <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>t</kbd> <kbd>m</kbd> (action `toggle_time_marks`). The command palette has the same action, "Time marks".
+- To show them at every start, set `appearance.time_marks` to `true`:
+
+```toml title="config.toml"
+[appearance]
+time_marks = true
+```
+
+Point at a time to see the full date and how long ago it was, for example `Wed 16 Dec 14:32:05 (3 min ago)`.
+
+## What gets a time
+
+| Line | Label |
+|------|-------|
+| A command: the start time, how long it ran and its exit code | `07:42:05 · 2.3s · exit 0` |
+| A command that still runs | `07:42:10 · running` |
+| The start of an agent turn | `07:42:10 · prompt` |
+| The end of an agent turn, with how long the turn took | `07:42:16 · done · 6.0s` |
+
+- **Commands.** The shell must mark its commands with OSC 133. tuios adds these marks to the shells it starts (`[shell] integration`). A prompt where you pressed Enter alone gets no label.
+- **Agent turns.** An agent with hooks, such as Claude Code or Codex, tells tuios when a turn starts and ends. See [Agents](/docs/agents). The mark goes on the line of the cursor when the hook arrives. An agent that draws its input box again can move its text away from that line.
+- A full-screen program, such as an editor, shows no time marks.
+
+## Where the times come from
+
+The daemon records the time of each mark when the output arrives. The times stay when you detach and attach again, and every client shows them. A client asks the daemon for the times only while time marks are on.
+
+tuios keeps one time for each mark, not one for each line. A pane with 10,000 lines of output and no marks costs nothing more.
+
+## From the command line
+
+`tuios time-marks` prints the times of a pane: the row, then the label.
+
+```bash
+tuios time-marks                  # the times of the focused pane
+tuios time-marks -w build --json  # the marks of the pane named build, as JSON
+```
+
+Scripts can read the same data with the `time-marks` verb of the [control protocol](/docs/control-protocol). A pane keeps up to 10,000 marks, and the verb returns the newest 2,000.
