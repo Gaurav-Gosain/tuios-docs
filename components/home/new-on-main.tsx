@@ -36,7 +36,7 @@ type Row = {
 const rows: Row[] = [
   {
     title: "Projects in the rail",
-    badge: "Next release",
+    badge: "New in v0.14.0",
     href: "/docs/session-rail#projects",
     more: "The session rail",
     frame: {
@@ -55,7 +55,7 @@ const rows: Row[] = [
   },
   {
     title: "Time marks",
-    badge: "Next release",
+    badge: "New in v0.14.0",
     href: "/docs/time-marks",
     more: "Time marks",
     frame: {
@@ -157,7 +157,7 @@ export function NewOnMain({ release }: { release?: string }) {
           <Card
             icon={<Blocks />}
             title="tuios and Rex"
-            badge="Next release"
+            badge="New in v0.14.0"
             href="/docs/rex"
             more="tuios in Rex"
           >
@@ -169,7 +169,7 @@ export function NewOnMain({ release }: { release?: string }) {
           <Card
             icon={<Highlighter />}
             title="glint, a faster highlighter"
-            badge="Next release"
+            badge="New in v0.14.0"
             href="/docs/libraries/glint#try-it"
             more="Try glint in your browser"
           >
