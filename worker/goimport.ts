@@ -42,12 +42,17 @@ export const LIBRARIES: Readonly<Record<string, { dir: string }>> = {
   tml: { dir: "tml" },
   trp: { dir: "trp" },
   ui: { dir: "ui" },
+  "ui/examples": { dir: "ui/examples" },
+  "ui/tea": { dir: "ui/tea" },
   vt: { dir: "vt" },
 };
 
 /** The library a path belongs to, or null when it is not a library path. */
 export function libraryFor(pathname: string): string | null {
-  const first = pathname.split("/")[1] ?? "";
+  const parts = pathname.split("/");
+  const first = parts[1] ?? "";
+  const nested = parts.length > 2 ? `${first}/${parts[2]}` : "";
+  if (nested !== "" && Object.hasOwn(LIBRARIES, nested)) return nested;
   return Object.hasOwn(LIBRARIES, first) ? first : null;
 }
 
@@ -65,7 +70,7 @@ export function goImportMeta(name: string): string {
 
 /** The docs page a library path redirects a person to. */
 export function docsPath(name: string): string {
-  return `/docs/libraries/${name}`;
+  return `/docs/libraries/${name.split("/")[0]}`;
 }
 
 /**
