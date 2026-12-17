@@ -40,6 +40,7 @@ describe("libraryFor", () => {
     ["/cellstr", "cellstr"],
     ["/ui", "ui"],
     ["/ui/tea", "ui/tea"],
+    ["/ui/chart", "ui/chart"],
     ["/ui/examples/gallery", "ui/examples"],
     ["/ui/kit", "ui"],
     ["/ui/teax", "ui"],
