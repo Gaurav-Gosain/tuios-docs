@@ -1,0 +1,56 @@
+---
+title: Motion
+description: Springs, tweens, presence and the frame clock of tuios.dev/ui/motion. Nothing wakes when nothing moves.
+icon: Activity
+---
+
+Motion in ui has no timers. Each moving value tells the frame clock when it next changes. After a draw, the host wakes once, at the earliest of those times. When nothing moves, the host does not wake at all.
+
+<UiLive page="toasts" title="The tuios/ui gallery, on the toasts page" keys="Press n to add a toast. Each toast slides in, waits, and slides out." />
+
+```go
+func (m *model) togglePanel(now time.Time) {
+	if m.panel.Target == 0 {
+		m.panel.Target = 1
+		m.open.Show(now)
+	} else {
+		m.panel.Target = 0
+		m.open.Hide(now)
+	}
+}
+
+func (m *model) drawMotion(f *ui.Frame, clock *motion.Clock) {
+	m.panel.Update(f.Now)
+	clock.Want(m.panel.Next(f.Now))
+	clock.Want(m.open.Next(f.Now))
+	w := int(m.panel.Pos * 30)
+	if m.open.Visible(f.Now) {
+		kit.Card(f, cell.Rect{X: 2, Y: 2, W: max(w, 1), H: 5}, token.Raised)
+	}
+}
+```
+
+## The parts
+
+| Type | What it does |
+| --- | --- |
+| `motion.Spring` | A damped spring that moves `Pos` to `Target`. A new target keeps the velocity. `NewSpring(motion.Snappy, pos)` starts from a preset. |
+| `motion.Tween` | Goes from `From` to `To` over `Dur` with an `Ease` |
+| `motion.Sequence` | One tween per item of a list, each `Stagger` after the one before |
+| `motion.Presence` | A 0 to 1 value for a thing that comes and goes. It stays visible until its exit ends. |
+| `motion.Clock` | Collects the next time of each moving value in one draw. `End` gives the one time to wake. |
+| `motion.Level` | How much motion the person wants: `Off`, `Basic` or `Full`. `Basic` turns a slide into a fade. |
+
+Every type has `Next(now)`, which returns the time of the next change and whether there is one. Pass it to `clock.Want`. `NextCell` on a spring returns the time the value next moves by one cell, so a slow spring wakes the host less often.
+
+The `tea` host runs the clock for you. `host.Draw` returns the one tick to wait for, and `host.Tick` drops a tick that a newer draw replaced.
+
+## Where the kit moves
+
+- Overlays fade and slide in and out: dialog, menu, palette, select and toasts.
+- The focus bar of a list glides between rows. The tab pill slides to the new tab.
+- A split springs to a new ratio from the keyboard.
+- The children of a tree branch fade in when it opens.
+- Spinners and the indeterminate bar ask for their next frame.
+
+At `motion.Off`, every motion jumps to its end. Set `f.Motion` from the setting of the person.

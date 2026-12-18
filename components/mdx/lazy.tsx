@@ -16,6 +16,9 @@ export const DocsClip = dynamic(() =>
 export const LiveDemo = dynamic(() =>
   import("../docs/live-demo").then((m) => m.LiveDemo),
 );
+export const UiLive = dynamic(() =>
+  import("../docs/ui-live").then((m) => m.UiLive),
+);
 export const InboxDemo = dynamic(() =>
   import("../docs/inbox-demo").then((m) => m.InboxDemo),
 );

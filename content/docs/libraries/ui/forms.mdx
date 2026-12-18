@@ -1,0 +1,71 @@
+---
+title: Forms
+description: The textarea, the select and a form in a dialog, from tuios.dev/ui, live in the page.
+icon: SquarePen
+---
+
+A form is your model plus the parts. Each part keeps its own state. Give each part the events while it has the focus, and read its value when the person sends the form.
+
+## Textarea
+
+<UiLive page="textarea" title="The tuios/ui gallery, on the textarea page" keys="Type a reply. Press shift enter for a new line, and paste a long text to see it fold into a chip." />
+
+```go
+func (m *model) initTextarea() {
+	m.notes = kit.NewTextarea()
+	m.notes.Placeholder = "Write a reply"
+	m.notes.MinRows, m.notes.MaxRows = 2, 8
+}
+
+func (m *model) updateTextarea(ev ui.Event) {
+	if a := m.notes.Update(ev); a.Kind == ui.Activate {
+		save(m.notes.Value())
+	}
+}
+
+func (m *model) drawTextarea(f *ui.Frame, r cell.Rect) {
+	h := m.notes.Rows(r.W)
+	m.notes.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: h}, token.Focused)
+}
+```
+
+`kit.Textarea` is a multi-line field. It wraps the text and scrolls when the text is longer than `MaxRows`. A large paste becomes a chip that you can open again.
+
+| Field or method | What it does |
+| --- | --- |
+| `NewTextarea()` | A textarea with paste chips on |
+| `MinRows`, `MaxRows` | The height range. `Rows(w)` gives the height for the text at width `w`. |
+| `SubmitKey` | The key that sends. By default enter sends and shift enter, alt enter and ctrl j type a line break. |
+| `History` | Up and down walk the texts sent before |
+| `StripInvisible` | Removes invisible characters from a paste |
+| `Update(ev)` | Returns `Activate` when the person sends the text |
+
+## Select and a form in a dialog
+
+<UiLive page="dialog" title="The tuios/ui gallery, on the dialog page" keys="Press tab to move between the name, the model and the buttons. Press esc to close the dialog and o to open it again." />
+
+The dialog holds two fields: a name and a model. The model is a `kit.Select`.
+
+```go
+func (m *model) initSelect() {
+	m.model = kit.Select{
+		ID:      hit.Key("model"),
+		Options: []string{"opus", "sonnet", "haiku"},
+	}
+}
+
+func (m *model) drawSelect(f *ui.Frame, screen cell.Rect) {
+	m.model.Draw(f, cell.Rect{X: 2, Y: 4, W: 30, H: 1})
+	// Last, so that nothing draws over the open menu.
+	m.model.DrawMenu(f, screen)
+}
+```
+
+| Field or method | What it does |
+| --- | --- |
+| `Options`, `Value` | The choices and the index of the chosen one |
+| `Update(ev)` | Enter, space or down opens the menu. A letter picks the next option that starts with it. |
+| `Draw(f, r)` | Draws the closed field |
+| `DrawMenu(f, screen)` | Draws the open menu. Call it last. |
+
+The dialog sends keys to a body field while `Focus` is below `Fields`. See [Overlays](/docs/libraries/ui/overlays#dialog) for the dialog itself.
