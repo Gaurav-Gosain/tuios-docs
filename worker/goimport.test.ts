@@ -41,6 +41,8 @@ describe("libraryFor", () => {
     ["/ui", "ui"],
     ["/ui/tea", "ui/tea"],
     ["/ui/chart", "ui/chart"],
+    ["/ui/cli/cmd/kit", "ui/cli"],
+    ["/ui/new", "ui/new"],
     ["/ui/examples/gallery", "ui/examples"],
     ["/ui/kit", "ui"],
     ["/ui/teax", "ui"],

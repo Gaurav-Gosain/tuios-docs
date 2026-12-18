@@ -43,7 +43,9 @@ export const LIBRARIES: Readonly<Record<string, { dir: string }>> = {
   trp: { dir: "trp" },
   ui: { dir: "ui" },
   "ui/chart": { dir: "ui/chart" },
+  "ui/cli": { dir: "ui/cli" },
   "ui/examples": { dir: "ui/examples" },
+  "ui/new": { dir: "ui/new" },
   "ui/tea": { dir: "ui/tea" },
   vt: { dir: "vt" },
 };
