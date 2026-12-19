@@ -159,6 +159,28 @@ const (
 	padCols = 4
 )
 
+// titleRoom is the columns a window needs beside its title: the controls at
+// the left, and the same room at the right so the title stays centred.
+const titleRoom = 20
+
+// widen adds columns of ground to both sides of a grid narrower than cols,
+// so a small picture still has room for the title of its window.
+func widen(g *shot.Grid, cols int) *shot.Grid {
+	if g.Cols >= cols {
+		return g
+	}
+	left := (cols - g.Cols) / 2
+	out := shot.NewGrid(cols, g.Rows, g.FG, g.BG)
+	for y := range g.Rows {
+		copy(out.Cells[y][left:], g.Cells[y])
+	}
+	for _, im := range g.Images {
+		im.Col += left
+		out.Images = append(out.Images, im)
+	}
+	return out
+}
+
 // even crops a grid to its content and puts the same margin of ground
 // around it, so no picture has text against its edge and no picture has
 // more room on one side than on another. With keepWidth only the rows are
@@ -224,11 +246,11 @@ func (g *gen) write(name string, t theme, grid *shot.Grid, p pic) error {
 	}
 	// Every picture wears the same window card, so the pictures on a page
 	// look like one set. A small one is titled with its own name.
-	grid = even(grid, p.keepWidth)
 	title := p.title
 	if title == "" {
 		title = filepath.Base(name)
 	}
+	grid = widen(even(grid, p.keepWidth), len(title)+titleRoom)
 	dressWindow(f, t, title)
 	png, err := shot.Render(shot.FormatPNG, grid, f)
 	if err != nil {
