@@ -1,0 +1,97 @@
+---
+title: Lists and tables
+description: The virtual list, the sortable table and the tree of tuios.dev/ui, live in the page.
+icon: Rows3
+---
+
+Lists, tables and trees are virtual. They ask your model only for the rows in view, so a long list costs the same as a short one.
+
+## List
+
+<UiLive page="list" title="The tuios/ui gallery, on the list page" keys="Press up and down to move, a letter to jump to a name, and left and right to switch lists." />
+
+```go
+func (m *model) initList() {
+	m.agents = kit.List[string]{
+		ID:      hit.Key("agents"),
+		Items:   func(i int) string { return m.names[i] },
+		Len:     func() int { return len(m.names) },
+		Focused: true,
+		Sticky:  true,
+	}
+}
+
+func (m *model) drawList(f *ui.Frame, r cell.Rect) {
+	row := func(f *ui.Frame, r cell.Rect, name string, st token.State) {
+		kit.Dot(f, r.X+2, r.Y, ui.Info)
+		f.TextCut(r.X+4, r.Y, name, f.Style(ui.TextInk, 0), r.W-6)
+	}
+	m.agents.Draw(f, r, row)
+}
+```
+
+| Field | What it does |
+| --- | --- |
+| `Items(i)`, `Len()` | Your rows |
+| `Section(i)` | Marks row `i` as a section header. The cursor skips headers. |
+| `Sticky` | Keeps the header of the rows in view at the top |
+| `Disabled(i)` | Marks a row that the cursor skips |
+| `Label(i)` | The text that a typed letter jumps to |
+| `Focused` | Shows the focus bar. The bar glides between rows. |
+
+`Draw(f, r, row)` calls `row` for each row in view with its rect and state. `Update` returns `Select` when the cursor moves and `Activate` on enter.
+
+## Table
+
+<UiLive page="table" title="The tuios/ui gallery, on the table page" keys="Press up and down to move. Click a column title to sort by it. Press [ or ] to move the focus to the other table." />
+
+```go
+func (m *model) initTable() {
+	m.runs = kit.Table[run]{
+		ID:      hit.Key("runs"),
+		Focused: true,
+		Row:     func(i int) run { return m.rows[i] },
+		Len:     func() int { return len(m.rows) },
+		Columns: []kit.Column[run]{
+			{
+				Title: "Job", Width: 10,
+				Text: func(r run) string { return r.job },
+			},
+			{
+				Title: "Branch", Min: 8, Grow: 1, Ink: kit.InkMuted,
+				Text: func(r run) string { return r.branch },
+				Compare: func(a, b run) int {
+					return cmp.Compare(a.branch, b.branch)
+				},
+			},
+			{
+				Title: "State", Width: 8, Priority: 2,
+				Text: func(r run) string { return r.state },
+			},
+		},
+	}
+}
+```
+
+| Field of `Column` | What it does |
+| --- | --- |
+| `Width`, `Min`, `Grow` | A fixed width, or a minimum width and a share of the free cells |
+| `Priority` | The table drops the columns with the lowest priority first when it is too narrow |
+| `Text` or `Draw` | The cell as text, or a function that draws it |
+| `Compare` | Makes the column sortable |
+| `Align`, `Ink` | The alignment and the text colour role |
+
+`Current()` gives the index of the row under the cursor in your data. `SortBy(c)` sorts by column `c`.
+
+## Tree
+
+<UiLive page="tree" title="The tuios/ui gallery, on the tree page" keys="Press up and down to move, and left and right to close and open a folder." />
+
+`kit.Tree[K]` draws a `behavior.TreeSource[K]` with indent guides, chevrons, an icon and a label per row, and a marks column. The children of a branch that opens fade in.
+
+| Field | What it does |
+| --- | --- |
+| `Source` | Your tree: the children of each key |
+| `Label(k)`, `Icon(k, open)` | The text and the icon of a row |
+| `Mark(k)` | A mark at the right edge, such as a git status |
+| `Focused` | Shows the cursor |

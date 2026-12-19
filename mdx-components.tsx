@@ -60,6 +60,7 @@ import {
   TapeTrustFlow,
   TestPurgeStages,
   ToleranceBlind,
+  UiLive,
   WindowTargetOrder,
 } from "@/components/mdx/lazy";
 import { RunTally } from "@/components/mdx/run-tally";
@@ -96,6 +97,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     DividerCollide,
     RatioDrift,
     ToleranceBlind,
+    UiLive,
     LineDiscipline,
     ShrinkRace,
     ClusterExplorer,

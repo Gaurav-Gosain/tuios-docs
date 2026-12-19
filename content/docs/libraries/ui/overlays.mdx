@@ -1,0 +1,151 @@
+---
+title: Overlays
+description: The dialog, menu, command palette, popover, sheet, toasts and tooltip of tuios.dev/ui, live in the page.
+icon: Layers
+---
+
+Overlays float over the screen. Each one embeds `kit.Overlay`, which keeps its enter and exit motion: the dialog, menu, palette, select, popover and sheet. Call `Open(now)` and `Close(now)`. The overlay stays on the screen until its exit motion ends. Draw an overlay after the rest of the screen.
+
+## Dialog [#dialog]
+
+<UiLive page="dialog" title="The tuios/ui gallery, on the dialog page" keys="Press tab to move the focus. Press enter to run the focused button, esc to close the dialog and o to open it again." />
+
+```go
+func (m *model) initDialog() {
+	m.dialog = kit.Dialog{
+		ID:    hit.Key("start"),
+		Title: "Start an agent",
+		Text:  "The agent runs in a new pane in this session.",
+		Actions: []kit.DialogButton{
+			{Label: "Cancel"},
+			{Label: "Start agent", Kind: kit.Primary},
+		},
+		Default: 1,
+	}
+	m.dialog.Open(time.Now())
+}
+
+func (m *model) updateDialog(ev ui.Event) {
+	switch a := m.dialog.Update(ev); a.Kind {
+	case ui.Activate, ui.Dismiss:
+		m.dialog.Close(m.now)
+	}
+}
+```
+
+The dialog keeps the focus inside itself. Tab moves through the body fields and then the buttons. Enter runs the focused button, or the default one while a body field has the focus.
+
+| Field | What it does |
+| --- | --- |
+| `Title`, `Text` | The title and a line of text |
+| `Body`, `BodyH`, `Fields` | A function that draws your fields, its height, and the number of fields it has |
+| `Actions`, `Default` | The buttons, and the one that enter runs from a field |
+| `Dismissable` | A click on the scrim closes the dialog |
+
+## Menu
+
+<UiLive page="menu" title="The tuios/ui gallery, on the menu page" keys="Press up and down to move and right to open the submenu. Press esc to close the menu. Press o, or click with the right button, to open it again." />
+
+```go
+func (m *model) initMenu() {
+	m.menu = kit.Menu{ID: hit.Key("file"), Items: []kit.MenuItem{
+		{Icon: 0xf15b, Label: "Open the file", Key: "↵"},
+		{Icon: 0xf021, Label: "Show the changes", Key: "c"},
+		{Separator: true},
+		{Icon: 0xf1f8, Label: "Delete the file", Key: "d", Danger: true},
+	}}
+}
+
+func (m *model) openMenu(ev ui.Event) {
+	m.menu.Anchor = cell.Rect{X: ev.Mouse.X, Y: ev.Mouse.Y, W: 1, H: 1}
+	m.menu.Open(m.now)
+}
+```
+
+A menu anchors to a rect. It flips to the side with more room. Up and down skip separators and disabled rows. Right opens a submenu and left closes it. `Update` returns `Activate` with the chosen row.
+
+## Command palette
+
+<UiLive page="palette" title="The tuios/ui gallery, on the palette page" keys="Type to filter the commands. Press esc to close the palette and ctrl k to open it again." />
+
+```go
+func (m *model) initPalette() {
+	m.palette = kit.Palette{
+		ID:          hit.Key("commands"),
+		Placeholder: "Type a command",
+		Groups:      []string{"View", "Window"},
+		Items: []kit.PaletteItem{
+			{Icon: 0xf1fc, Label: "Pick a theme", Group: 0,
+				Keys: []string{"prefix", "t"}},
+			{Icon: 0xf2d2, Label: "New window", Group: 1,
+				Keys: []string{"prefix", "c"}},
+		},
+	}
+}
+
+func (m *model) updatePalette(ev ui.Event) {
+	switch a := m.palette.Update(ev); a.Kind {
+	case ui.Activate:
+		save(m.palette.Items[m.palette.Current()].Label)
+		m.palette.Close(m.now)
+	case ui.Dismiss:
+		m.palette.Close(m.now)
+	}
+}
+```
+
+The palette ranks the items by the words in the query and marks the matched letters. While the query is empty, the items in `Recent` show first. Set `Loading` while the items load.
+
+## Popover and sheet [#popover-and-sheet]
+
+A popover is a small card next to the thing it belongs to. A sheet is a panel that slides in from the side, for work that needs more room. The [display page](/docs/libraries/ui/display) of the gallery shows both: press enter on Share or on Settings.
+
+```go
+func (m *model) drawPopover(f *ui.Frame, share cell.Rect) {
+	m.pop.Anchor = share // the Share button
+	m.pop.Draw(f, f.Rect(), 36, 4, func(f *ui.Frame, r cell.Rect) {
+		f.TextCut(r.X, r.Y, "Share this session", f.Style(ui.TextStrong, 0), r.W)
+		f.TextCut(r.X, r.Y+2, "tuios://work/fix-focus-ring", f.Style(ui.TextMuted, 0), r.W)
+	})
+}
+
+func (m *model) drawSheet(f *ui.Frame) {
+	m.sheet.Draw(f, f.Rect(), func(f *ui.Frame, r cell.Rect) {
+		m.plan.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: m.plan.Height(r.W)})
+	})
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `kit.Popover` | A card beside its `Anchor`, where it hides the least. `Prefer` sets the order of the sides to try. Esc or a press outside it closes it. |
+| `kit.Sheet` | A panel over a scrim, at the `Side` you set, with a `Title`. It holds the pointer while it is open. Esc or a press on the scrim closes it. |
+
+Both call your `body` function with the rect for your content. Draw them after the rest of the screen.
+
+## Toasts and tooltip
+
+<UiLive page="toasts" title="The tuios/ui gallery, on the toasts page" keys="Press n to add a toast. Move the pointer over a toast to hold it. Rest the pointer on Recent runs to see a tooltip." />
+
+```go
+func (m *model) notify() {
+	m.toasts.Push(m.now, kit.Toast{
+		Tone:   ui.Warning,
+		Title:  "Review needs you",
+		Body:   "Keep the hover?",
+		Action: "Open", ActionKey: "o",
+	})
+}
+
+func (m *model) drawToasts(f *ui.Frame) {
+	m.toasts.Draw(f, f.Rect()) // after the rest of the screen
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `kit.Toasts` | A stack of notes at the bottom right. At most three show and the rest wait. The pointer over a toast holds its timer. |
+| `kit.Toast` | `Tone`, `Title`, `Body`, an optional `Action` and `ActionKey`, and `For`, how long it stays |
+| `kit.Tip` | A tooltip that shows after the pointer rests on one thing. Call `Point` on each pointer move and `Draw` at the end of each draw. |
+| `kit.Tooltip(f, at, text, avoid)` | Draws a tooltip now, next to `at` |
+| `kit.Unfold(f, at, text)` | Shows the full text of a cut label over it |

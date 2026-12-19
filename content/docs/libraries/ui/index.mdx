@@ -1,0 +1,159 @@
+---
+title: ui
+description: Components for terminal interfaces in Go, drawn into cells with theme tokens and clock-driven motion. Try every part live in this page.
+icon: LayoutDashboard
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+`tuios.dev/ui` is a component kit for terminal interfaces. Components draw into a cell frame. Colours come from theme tokens that fit truecolor, 256 colours, 16 colours and no colour. Motion asks one clock for the next frame, so an idle screen does no work.
+
+<UiLive page="dashboard" title="The tuios/ui gallery, on the dashboard page" keys="Press tab for the next page. Move the pointer over the chart, or press the left and right arrows." />
+
+The demos on these pages are the real gallery. It is Go, compiled to WebAssembly, and it runs in your browser. Keys and clicks stay in this page. The same program runs in a terminal:
+
+```bash
+go run tuios.dev/ui/examples/gallery@latest
+```
+
+In the gallery, press tab for the next page, ctrl t for the next theme and ctrl d for the next colour depth. Open the gallery on its own page at [ui.tuios.dev](https://ui.tuios.dev), or run `curl ui.tuios.dev` for a tour in your terminal.
+
+## Install
+
+```bash
+go get tuios.dev/ui
+go get tuios.dev/ui/tea     # the Bubble Tea v2 host
+go get tuios.dev/ui/chart   # charts, sparklines and readouts
+```
+
+<Callout type="info">ui is new. It has no tagged version yet, so `go get` takes the newest commit. The TML surfaces of tuios draw with the kit.</Callout>
+
+## A first program
+
+```go
+package main
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"tuios.dev/cell"
+	"tuios.dev/ui"
+	"tuios.dev/ui/kit"
+	uitea "tuios.dev/ui/tea"
+	"tuios.dev/ui/token"
+)
+
+type model struct {
+	host  *uitea.Host
+	start time.Time
+	on    bool
+}
+
+func (m *model) Init() tea.Cmd { return nil }
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.host.Resize(msg.Width, msg.Height)
+	case uitea.TickMsg:
+		if !m.host.Tick(msg) {
+			return m, nil
+		}
+	}
+	if ev, ok := m.host.Event(msg); ok {
+		switch {
+		case ev.Is("q", "ctrl+c"):
+			return m, tea.Quit
+		case ev.Is("space"):
+			m.on = !m.on
+		}
+	}
+	return m, m.host.Draw(time.Now(), m.draw)
+}
+
+func (m *model) View() tea.View { return m.host.View() }
+
+func (m *model) draw(f *ui.Frame) {
+	f.FillSlot(f.Rect(), ui.Surface, 0)
+	ctx := kit.Card(f, cell.Rect{X: 2, Y: 1, W: 40, H: 6}, token.Raised)
+	x := 4 + kit.Badge(f, 4, 2, "working", ui.Accent) + 1
+	kit.Spinner(f, x, 2, m.start, ui.Accent)
+	kit.Switch(f, 4, 4, "Follow the terminal theme", m.on, 0)
+	f.Restore(ctx)
+	kit.Hints(f, cell.Rect{X: 2, Y: 8, W: 40, H: 1}, []kit.Hint{
+		{Key: "space", Label: "switch", Priority: 2},
+		{Key: "q", Label: "quit", Priority: 1},
+	}, 3)
+}
+
+func main() {
+	theme := token.MustDerive(token.Seeds{Accent: token.Hex("#7aa2f7")})
+	m := &model{host: uitea.NewHost(80, 24, theme.Fit(token.TrueColor)), start: time.Now()}
+	if _, err := tea.NewProgram(m).Run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+```
+
+## Parts in a Lip Gloss view
+
+You do not have to give the whole screen to the kit. `uitea.String` draws into a frame of its own size and returns a styled string. Put that string in any Lip Gloss layout.
+
+```go
+func header(theme *token.Fitted, title string, start time.Time) string {
+	badge := uitea.String(theme, 14, 1, func(f *ui.Frame) {
+		x := kit.Badge(f, 0, 0, "working", ui.Accent) + 1
+		kit.Spinner(f, x, 0, start, ui.Accent)
+	})
+	return lipgloss.JoinHorizontal(lipgloss.Center, title, "  ", badge)
+}
+```
+
+A string has no hit map and no clock. Use `uitea.Host` for parts that take the mouse or move.
+
+## How it works
+
+- `Frame` holds the cell buffer, the fitted theme, the hit map, the time and the motion level. The host keeps one frame and calls `Begin` before each draw.
+- A component asks for a style slot, such as `button.ghost`, in a state, such as hover. It never names a colour.
+- `f.On(ground, state)` sets the ground and the state for the parts inside a container. `f.Restore` puts the old values back.
+- A component returns an `Action`, such as Activate, Select, Dismiss or Change. Your model decides what the action does.
+- Each component draws with no allocations once warm.
+
+## Packages
+
+| Package | What it does |
+| --- | --- |
+| `ui` | The frame, events, actions and style slots |
+| `ui/token` | Seed colours to a full theme, fitted to the colour depth of the terminal |
+| `ui/motion` | Springs, tweens, presence and one clock with no timers |
+| `ui/hit` | The hit map of a frame: regions, focus order and pointer state |
+| `ui/behavior` | List, tree, scroll, text edit and history state, with no drawing |
+| `ui/layout` | Rows, columns, grids and insets of cell rects |
+| `ui/layout/anchor` | Places menus, tooltips and popovers next to the rect they belong to |
+| `ui/kit` | The components |
+| `ui/chart` | Charts, stat tiles, sparklines and readouts |
+| `ui/markdown` | Reads Markdown into blocks for the Markdown part. It draws nothing. |
+| `ui/agent` | Tells an AI agent what is on screen, and runs its steps as clicks and keys |
+| `ui/uitest` | Drives an app with no terminal: keys, clicks and a clock of its own, then reads the screen |
+| `ui/tea` | Bubble Tea messages to ui events. It is the only package that imports Bubble Tea. |
+
+## The parts
+
+| Page | Parts |
+| --- | --- |
+| [Buttons and inputs](/docs/libraries/ui/buttons-and-inputs) | Badge, dot, key cap, key hints, button, checkbox, switch, progress, spinner, input |
+| [Forms](/docs/libraries/ui/forms) | Textarea, select, radio group, toggle group, slider, number input, combobox, tag input, field, calendar, a form in a dialog |
+| [Display](/docs/libraries/ui/display) | Alert, skeleton, avatar, breadcrumb, pagination, steps, accordion |
+| [Lists and tables](/docs/libraries/ui/lists-and-tables) | List, table, tree |
+| [Overlays](/docs/libraries/ui/overlays) | Dialog, menu, command palette, popover, sheet, toasts, tooltip |
+| [Data](/docs/libraries/ui/data) | Charts, stat tiles, sparklines, readouts |
+| [Media](/docs/libraries/ui/media) | Image, code block, Markdown view, QR code |
+| [Text selection](/docs/libraries/ui/text-selection) | Read-only text, mouse selection, copy |
+| [Layout](/docs/libraries/ui/layout) | Tabs, scroll area, split, status bar, card, layout helpers |
+| [Motion](/docs/libraries/ui/motion) | Springs, tweens, presence and the frame clock |
+| [Agent reporting](/docs/libraries/ui/agent-reporting) | What an agent sees and how it acts |
