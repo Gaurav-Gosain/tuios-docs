@@ -165,7 +165,7 @@ export function UiLive({
        * values match tools/libshots (dressWindow), so a live demo and a
        * library picture on one page look like one set.
        */}
-      <div className="rounded-xl bg-gradient-to-br from-[#d9cdf3] to-[#c9d8f5] p-3 sm:p-7 dark:from-[#3b3357] dark:to-[#26375a]">
+      <div className="rounded-xl bg-gradient-to-br from-[#d9cdf3] to-[#c9d8f5] p-2 sm:p-3 dark:from-[#3b3357] dark:to-[#26375a]">
         <div
           ref={box}
           className={cn(
@@ -183,7 +183,7 @@ export function UiLive({
               tuios/ui · {page}
             </span>
           </div>
-          <div className="p-2 sm:p-5">
+          <div className="p-2 sm:p-3">
             <div className="relative aspect-[1547/1110] overflow-hidden">
               {/* biome-ignore lint/performance/noImgElement: a static export has no image optimizer, and the pictures are sized WebP files */}
               <img
