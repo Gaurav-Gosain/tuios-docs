@@ -27,15 +27,33 @@ const START_MS = 15000;
  * One demo runs at a time. A demo starts when most of it scrolls into view
  * and no other demo is on the screen, or when the reader clicks it. A demo
  * that leaves the screen stops: its frame goes away, so the gallery does no
- * work and wakes nothing while the reader is elsewhere.
+ * work and wakes nothing while the reader is elsewhere. A demo that leaves
+ * the screen or fails gives the slot to a demo that is mostly on the screen.
  */
+const SHOWN = 0.6;
 let active: string | null = null;
 const visible = new Set<string>();
+// The last intersection ratio of each demo. The observer fires only when a
+// threshold is crossed, so a demo that stays fully on the screen while the
+// running one leaves gets no event of its own.
+const ratios = new Map<string, number>();
+const failed = new Set<string>();
 const listeners = new Set<() => void>();
 function setActive(id: string | null) {
   if (active === id) return;
   active = id;
   for (const l of listeners) l();
+}
+function release(id: string) {
+  if (active !== id) return;
+  let next: string | null = null;
+  for (const [other, ratio] of ratios) {
+    if (other !== id && ratio >= SHOWN && !failed.has(other)) {
+      next = other;
+      break;
+    }
+  }
+  setActive(next);
 }
 function subscribe(l: () => void) {
   listeners.add(l);
@@ -86,28 +104,45 @@ export function UiLive({
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([e]) => {
+        ratios.set(id, e.intersectionRatio);
         if (e.intersectionRatio === 0) {
           visible.delete(id);
-          if (active === id) setActive(null);
+          release(id);
           return;
         }
         visible.add(id);
         if (
-          e.intersectionRatio >= 0.6 &&
+          e.intersectionRatio >= SHOWN &&
+          !failed.has(id) &&
           (active === null || !visible.has(active))
         ) {
           setActive(id);
         }
       },
-      { threshold: [0, 0.6] },
+      { threshold: [0, SHOWN] },
     );
     io.observe(el);
     return () => {
       io.disconnect();
       visible.delete(id);
-      if (active === id) setActive(null);
+      ratios.delete(id);
+      release(id);
+      failed.delete(id);
     };
   }, [id]);
+
+  // A failed demo shows its picture and gives up the slot.
+  useEffect(() => {
+    if (state !== "failed") return;
+    failed.add(id);
+    release(id);
+  }, [state, id]);
+
+  // A theme change loads the frame again, but an ended demo starts again
+  // only on a click, which changes run.
+  const stateNow = useRef(state);
+  stateNow.current = state;
+  const lastRun = useRef(run);
 
   // run and theme give the frame a new key, so the frame loads again and the
   // start timer and the listeners start again with it.
@@ -118,6 +153,8 @@ export function UiLive({
       setFocused(false);
       return;
     }
+    if (stateNow.current === "ended" && lastRun.current === run) return;
+    lastRun.current = run;
     if (typeof WebAssembly !== "object") {
       setState("failed");
       return;
