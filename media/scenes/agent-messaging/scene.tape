@@ -1,5 +1,5 @@
 # The lead leaves review a message, and review reads it.
-Run "tuios send-agent-message -w review --from $TUIOS_PANE_ID --subject 'retest please' 'rebased onto main, please retest'"
+Run "tuios send-agent-message -w review --subject retest 'rebased onto main, please retest'"
 Sleep 1200ms
 Focus "review"
 Sleep 400ms

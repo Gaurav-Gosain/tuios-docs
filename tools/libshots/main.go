@@ -44,6 +44,12 @@ func register(name string, draw func(g *gen) error) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "dress" {
+		if err := runDress(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "frame" {
 		if err := runFrame(os.Args[2:]); err != nil {
 			log.Fatal(err)
