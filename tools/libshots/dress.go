@@ -24,11 +24,12 @@ func runDress(args []string) error {
 	out := fs.String("out", "", "the PNG to write")
 	isLight := fs.Bool("light", false, "draw the light card")
 	title := fs.String("title", "tuios", "the title of the card")
+	screen := fs.Bool("screen", false, "the picture is a whole screen: add no margin, as libshots frame does")
 	regular := fs.String("font", "", "the regular face, a TTF or OTF file")
 	bold := fs.String("bold", "", "the bold face of the same family")
 	_ = fs.Parse(args)
 	if *in == "" || *out == "" || *regular == "" || *bold == "" {
-		return fmt.Errorf("usage: libshots dress -in A.webp -out A.png -font REGULAR -bold BOLD [-light] [-title T]")
+		return fmt.Errorf("usage: libshots dress -in A.webp -out A.png -font REGULAR -bold BOLD [-light] [-screen] [-title T]")
 	}
 	data, err := os.ReadFile(*in)
 	if err != nil {
@@ -63,8 +64,12 @@ func runDress(args []string) error {
 	if *isLight {
 		t = light
 	}
-	g := shot.NewGrid(cols+2*padCols, rows+2*padRows, t.term.FG, shot.Color(ground))
-	g.Images = []shot.Image{{Pixels: box, Col: padCols, Row: padRows, Cols: cols, Rows: rows}}
+	pr, pc := padRows, padCols
+	if *screen {
+		pr, pc = 0, 0
+	}
+	g := shot.NewGrid(cols+2*pc, rows+2*pr, t.term.FG, shot.Color(ground))
+	g.Images = []shot.Image{{Pixels: box, Col: pc, Row: pr, Cols: cols, Rows: rows}}
 	dressWindow(f, t, *title)
 	img, err := shot.Render(shot.FormatPNG, g, f)
 	if err != nil {

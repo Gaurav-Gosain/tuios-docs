@@ -151,12 +151,12 @@ type pic struct {
 	keepWidth bool
 }
 
-// The ground left around the content of every picture, in cells. Two rows
-// are about as tall as four columns are wide, so the margin looks the same
-// on all four sides.
+// The ground left around the content of every picture, in cells. One row is
+// about as tall as two columns are wide, so the margin looks the same on all
+// four sides. shot adds its own inset of three quarters of a row.
 const (
-	padRows = 2
-	padCols = 4
+	padRows = 1
+	padCols = 2
 )
 
 // titleRoom is the columns a window needs beside its title: the controls at
@@ -280,7 +280,7 @@ func (g *gen) write(name string, t theme, grid *shot.Grid, p pic) error {
 func dressWindow(f *shot.Frame, t theme, title string) {
 	f.Mode = shot.FrameWindow
 	f.Title = title
-	f.Padding = 28
+	f.Padding = 12
 	f.Radius = 10
 	f.Shadow = true
 	f.Transparent = false
