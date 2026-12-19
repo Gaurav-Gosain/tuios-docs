@@ -1,10 +1,10 @@
 ---
 title: Overlays
-description: The dialog, menu, command palette, toasts and tooltip of tuios.dev/ui, live in the page.
+description: The dialog, menu, command palette, popover, sheet, toasts and tooltip of tuios.dev/ui, live in the page.
 icon: Layers
 ---
 
-Overlays float over the screen. Each one embeds `kit.Overlay`, which keeps its enter and exit motion. Call `Open(now)` and `Close(now)`. The overlay stays on the screen until its exit motion ends. Draw an overlay after the rest of the screen.
+Overlays float over the screen. Each one embeds `kit.Overlay`, which keeps its enter and exit motion: the dialog, menu, palette, select, popover and sheet. Call `Open(now)` and `Close(now)`. The overlay stays on the screen until its exit motion ends. Draw an overlay after the rest of the screen.
 
 ## Dialog [#dialog]
 
@@ -95,6 +95,33 @@ func (m *model) updatePalette(ev ui.Event) {
 ```
 
 The palette ranks the items by the words in the query and marks the matched letters. While the query is empty, the items in `Recent` show first. Set `Loading` while the items load.
+
+## Popover and sheet [#popover-and-sheet]
+
+A popover is a small card next to the thing it belongs to. A sheet is a panel that slides in from the side, for work that needs more room. The [display page](/docs/libraries/ui/display) of the gallery shows both: press enter on Share or on Settings.
+
+```go
+func (m *model) drawPopover(f *ui.Frame, share cell.Rect) {
+	m.pop.Anchor = share // the Share button
+	m.pop.Draw(f, f.Rect(), 36, 4, func(f *ui.Frame, r cell.Rect) {
+		f.TextCut(r.X, r.Y, "Share this session", f.Style(ui.TextStrong, 0), r.W)
+		f.TextCut(r.X, r.Y+2, "tuios://work/fix-focus-ring", f.Style(ui.TextMuted, 0), r.W)
+	})
+}
+
+func (m *model) drawSheet(f *ui.Frame) {
+	m.sheet.Draw(f, f.Rect(), func(f *ui.Frame, r cell.Rect) {
+		m.plan.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: m.plan.Height(r.W)})
+	})
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `kit.Popover` | A card beside its `Anchor`, where it hides the least. `Prefer` sets the order of the sides to try. Esc or a press outside it closes it. |
+| `kit.Sheet` | A panel over a scrim, at the `Side` you set, with a `Title`. It holds the pointer while it is open. Esc or a press on the scrim closes it. |
+
+Both call your `body` function with the rect for your content. Draw them after the rest of the screen.
 
 ## Toasts and tooltip
 

@@ -1,6 +1,6 @@
 ---
 title: Forms
-description: The textarea, the select and a form in a dialog, from tuios.dev/ui, live in the page.
+description: The textarea, the select, choices, sliders, number fields and a form in a dialog, from tuios.dev/ui, live in the page.
 icon: SquarePen
 ---
 
@@ -69,3 +69,41 @@ func (m *model) drawSelect(f *ui.Frame, screen cell.Rect) {
 | `DrawMenu(f, screen)` | Draws the open menu. Call it last. |
 
 The dialog sends keys to a body field while `Focus` is below `Fields`. See [Overlays](/docs/libraries/ui/overlays#dialog) for the dialog itself.
+
+## Choices, sliders and numbers
+
+<UiLive page="forms" title="The tuios/ui gallery, on the forms page" keys="Press ] and [ to move the focus between the parts. Use the arrows to change a value, or drag a slider." />
+
+```go
+func (m *model) initChoices() {
+	m.plan = kit.RadioGroup{ID: hit.Key("plan"), Name: "plan", Value: 1, Options: []kit.RadioOption{
+		{Label: "Hobby", Help: "One machine, no sharing"},
+		{Label: "Team", Help: "Shared sessions for five people"},
+	}}
+	m.volume = kit.Slider{ID: hit.Key("volume"), Name: "volume", Max: 100, Step: 5, Value: 60,
+		Format: func(v float64) string { return strconv.Itoa(int(v)) + "%" }}
+	m.branch.Quiet = true
+}
+
+func (m *model) drawChoices(f *ui.Frame, r cell.Rect) {
+	m.plan.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: m.plan.Height(r.W)})
+	m.volume.Draw(f, cell.Rect{X: r.X, Y: r.Y + 6, W: r.W, H: 1})
+	field := kit.Field{Label: "Branch", Required: true, Help: "A new worktree starts here.",
+		Error: m.branch.Message()}
+	well := field.Draw(f, cell.Rect{X: r.X, Y: r.Y + 8, W: r.W}, m.branch.Height())
+	m.branch.Draw(f, well, token.Focused)
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `kit.RadioGroup` | One choice from a list. Each `RadioOption` can carry a `Help` line. Set `Row` to put the choices side by side. |
+| `kit.ToggleGroup` | A row of segments. One is on, or each one is on or off with `Multiple`. |
+| `kit.Slider` | A number on a track from `Min` to `Max`. The arrows move it by `Step`. You can drag the thumb. |
+| `kit.NumberInput` | A number with minus and plus buttons, a `Unit` and `Decimals`. You can type the number. |
+| `kit.Combobox` | A field that filters its `Options` as you type. Call `DrawMenu` last. |
+| `kit.TagInput` | A field that turns each word into a tag. `Max` and `Validate` limit the tags. |
+| `kit.Calendar` | A month grid to pick a date with the arrows or the mouse |
+| `kit.Field` | A label, a help line and an error around a control. `Draw` returns the rect for the control. |
+
+Each part returns `Change` when its value changes. Give the events only to the part that has the focus.

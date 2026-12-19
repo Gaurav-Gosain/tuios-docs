@@ -159,80 +159,105 @@ export function UiLive({
 
   return (
     <figure className={cn("not-prose my-6", className)}>
-      <div
-        ref={box}
-        className={cn(
-          "relative aspect-[3/2] overflow-hidden rounded-xl border bg-[#eff1f5] transition-shadow dark:bg-[#1e1e2e]",
-          focused
-            ? "border-fd-primary ring-2 ring-fd-primary/40"
-            : "border-fd-border",
-        )}
-      >
-        {/* biome-ignore lint/performance/noImgElement: a static export has no image optimizer, and the pictures are sized WebP files */}
-        <img
-          src={`${poster}-light.webp`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 block size-full object-cover object-left-top dark:hidden"
-        />
-        {/* biome-ignore lint/performance/noImgElement: as above */}
-        <img
-          src={`${poster}.webp`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 hidden size-full object-cover object-left-top dark:block"
-        />
-        {live ? (
-          <iframe
-            key={`${theme}-${run}`}
-            ref={frame}
-            src={src}
-            title={title}
-            allow="clipboard-write"
-            className={cn(
-              "absolute inset-0 size-full border-0 transition-opacity duration-300",
-              state === "ready" ? "opacity-100" : "opacity-0",
-            )}
-          />
-        ) : null}
-        {!live || state === "loading" ? (
-          <div className="absolute inset-x-0 bottom-0 flex justify-center p-3">
-            {state === "failed" ? (
-              <a
-                href={`${ORIGIN}/?${new URLSearchParams({ page })}`}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/95 px-4 py-2 text-sm text-fd-card-foreground shadow-sm hover:bg-fd-accent"
-              >
-                <ExternalLink className="size-4" aria-hidden="true" />
-                The demo cannot run here. Open it at ui.tuios.dev.
-              </a>
-            ) : state === "ended" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setRun((n) => n + 1);
-                  setActive(id);
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-fd-primary px-4 py-2 text-sm font-medium text-fd-primary-foreground shadow-sm"
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                The demo ended. Start it again.
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setActive(id)}
-                className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/95 px-4 py-2 text-sm text-fd-card-foreground shadow-sm hover:bg-fd-accent"
-              >
-                <MousePointerClick className="size-4" aria-hidden="true" />
-                {state === "loading" ? "Starting the demo" : "Run the demo"}
-              </button>
-            )}
+      {/*
+       * The window card of every terminal picture in the docs: the wash, the
+       * title bar and the same ground on all four sides of the screen. The
+       * values match tools/libshots (dressWindow), so a live demo and a
+       * library picture on one page look like one set.
+       */}
+      <div className="rounded-xl bg-gradient-to-br from-[#d9cdf3] to-[#c9d8f5] p-3 sm:p-7 dark:from-[#3b3357] dark:to-[#26375a]">
+        <div
+          ref={box}
+          className={cn(
+            "overflow-hidden rounded-[10px] bg-[#eff1f5] shadow-lg ring-1 transition-shadow dark:bg-[#1e1e2e]",
+            focused
+              ? "ring-2 ring-fd-primary"
+              : "ring-black/10 dark:ring-white/10",
+          )}
+        >
+          <div className="relative flex h-8 items-center gap-2 border-b border-[#d4d7df] px-3 dark:border-[#2e2f3e]">
+            <span className="size-3 rounded-full bg-[#ff5f57]" />
+            <span className="size-3 rounded-full bg-[#febc2e]" />
+            <span className="size-3 rounded-full bg-[#28c840]" />
+            <span className="pointer-events-none absolute inset-x-0 truncate px-20 text-center font-mono text-xs text-[#7a7d91] dark:text-[#979db6]">
+              tuios/ui · {page}
+            </span>
           </div>
-        ) : null}
+          <div className="p-2 sm:p-5">
+            <div className="relative aspect-[1547/1110] overflow-hidden">
+              {/* biome-ignore lint/performance/noImgElement: a static export has no image optimizer, and the pictures are sized WebP files */}
+              <img
+                src={`${poster}-light.webp`}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 block size-full object-cover object-left-top dark:hidden"
+              />
+              {/* biome-ignore lint/performance/noImgElement: as above */}
+              <img
+                src={`${poster}.webp`}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 hidden size-full object-cover object-left-top dark:block"
+              />
+              {live ? (
+                <iframe
+                  key={`${theme}-${run}`}
+                  ref={frame}
+                  src={src}
+                  title={title}
+                  allow="clipboard-write"
+                  className={cn(
+                    "absolute inset-0 size-full border-0 transition-opacity duration-300",
+                    state === "ready" ? "opacity-100" : "opacity-0",
+                  )}
+                />
+              ) : null}
+              {!live || state === "loading" ? (
+                <div className="absolute inset-x-0 bottom-0 flex justify-center p-3">
+                  {state === "failed" ? (
+                    <a
+                      href={`${ORIGIN}/?${new URLSearchParams({ page })}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/95 px-4 py-2 text-sm text-fd-card-foreground shadow-sm hover:bg-fd-accent"
+                    >
+                      <ExternalLink className="size-4" aria-hidden="true" />
+                      The demo cannot run here. Open it at ui.tuios.dev.
+                    </a>
+                  ) : state === "ended" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRun((n) => n + 1);
+                        setActive(id);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-fd-primary px-4 py-2 text-sm font-medium text-fd-primary-foreground shadow-sm"
+                    >
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                      The demo ended. Start it again.
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActive(id)}
+                      className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/95 px-4 py-2 text-sm text-fd-card-foreground shadow-sm hover:bg-fd-accent"
+                    >
+                      <MousePointerClick
+                        className="size-4"
+                        aria-hidden="true"
+                      />
+                      {state === "loading"
+                        ? "Starting the demo"
+                        : "Run the demo"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
       </div>
       <figcaption className="mt-2 text-sm text-fd-muted-foreground">
         {state === "failed"
