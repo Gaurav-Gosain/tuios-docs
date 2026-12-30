@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at 016f5c5e64e7b50e60053dd2d277603350baf8e6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
 
 ## Versioning and introspection [#versioning-and-introspection]
 
@@ -49,6 +49,7 @@ Result:
   "sessions": 2,
   "link_policy": true,
   "pane_grants": true,
+  "expect": true,
   "load": {"cores": 8, "load1": 0.84, "mem_pct": 41.5, "agents_working": 3},
   "os": "linux",
   "handoff": 3
@@ -66,6 +67,16 @@ platform where the daemon cannot read the peer's pid, the `tuios` CLI reads it
 and then presents `$TUIOS_PANE_ID` and `$TUIOS_PANE_TOKEN` on every
 connection it opens from a pane. It is absent from an older daemon.
 
+`expect` says the verbs that act on a pane take `expect` (see
+[What the caller saw](/docs/control-protocol/verbs-other-verbs#what-the-caller-saw)). It is absent from an older
+daemon, which refuses the parameter with `invalid_params`.
+
+`link_allow` lists the kinds of call that the link policy allows, such as
+`["list", "mail"]`, and `link_table` names the config table that sets the list,
+such as `[hosts.laptop]`. `link_name` is the name that the other machine gave
+itself. They are present only on a connection from another machine. A client reads them to say what it may do before the person tries it.
+They are absent from an older daemon.
+
 `load` is the machine's load: `cores`, `load1` (the one-minute load
 average), `mem_pct` (memory in use, Linux only), `agents_working` and
 `load_ok`. `load_ok` is false when the daemon could not read the load, as on
@@ -77,7 +88,7 @@ with no call of its own. It is absent from an older daemon.
 
 `instance` is an id for the running daemon image. It changes when a live upgrade execs another binary, while `pid` stays the same.
 
-`handoff` is the live handoff manifest version this image writes: a binary that `daemon-upgrade` names must read it, which `<binary> daemon handoff-accepts` says. `tuios daemon upgrade` checks it before it calls the verb, since the CLI may be another build than the daemon. It is absent from an older daemon, which writes version 2 or 3.
+`handoff` is the live handoff manifest version this image writes: a binary that `daemon-upgrade` names must read it, which `<binary> daemon handoff-accepts` says. `tuios daemon upgrade` checks it before it calls the verb, since the CLI may be another build than the daemon. It is absent from a daemon older than v0.14.0. One with `daemon-upgrade`, v0.13.0 to v0.13.3, writes version 3, and `tuios daemon upgrade --check` reads that from the presence of the verb.
 
 `upgrade` is present only on an image that took its panes over in a live upgrade (see [daemon-upgrade](/docs/control-protocol/verbs-other-verbs#daemon-upgrade)), and says what the handoff measured: `from` (the build the panes came from), `panes`, `manifest_bytes`, `preflight_ms`, `quiesce_ms`, `capture_ms`, `pending_max`, `pending_total` (bytes the programs wrote while their panes were stopped), `stopped_at` (Unix nanoseconds), `apply_ms`, `apply_heap_start`, `apply_peak_heap_inuse`, `apply_heap_end`, `paused_ms`, `fallback`, set when the new binary could not take the panes over and the binary that was running took them back, and `recovered`, set with `fallback` when the new image died before it was up and the handoff's keeper started the binary that was running in its place, under the keeper's pid.
 
@@ -99,6 +110,13 @@ Changes that alter what an existing verb does, for a caller that relied on the
 old behaviour. None of them bumps the protocol integer: every field keeps its
 name and type, and a caller that sends nothing new keeps working. What changes
 is an answer, and each entry says which.
+
+**The Inbox has the kind `notice`.** A queued message that waits, or that an
+agent did not take, was a `question` before. A client that does not know the
+kind shows the item and raises no alert. An item of the kind `finished` or
+`errored` gains `talked`, and the synced window state gains `agent_talked`.
+Both are true when the person typed the last prompt of the agent. They are
+omitted when false.
 
 **list-windows and get-window report an exited pane.** An entry has
 `exited`, `exit_code` and `signal` once its process exited, and `keep_open`
@@ -171,7 +189,7 @@ harness's usage or rate limit reads `limit_reached`. What changes for a caller:
   error`.
 - Every `list-agents` entry gains `limit_resets` (the reset the harness named,
   in its words, empty otherwise) and `context` (`tokens`, `window`, `percent`,
-  `near`, or null). See [Context size](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#context-size).
+  `near`, or null). See [Context size](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#context-size).
 - The metadata keys `context_tokens` and `context_window` are written by the
   status line feed, the transcript (tokens only, under the source
   `transcript`) and protocol panes.
@@ -179,7 +197,7 @@ harness's usage or rate limit reads `limit_reached`. What changes for a caller:
 **Task cards carry attachments.** `get-task` gains `attachments`, a card's row
 gains `attachment_count`, a card's history and `task-changed` gain the actions
 `attached` and `detached`, and `attach-task`, `detach-task` and
-`get-task-attachment` are new ([Task verbs](/docs/control-protocol/verbs-agents-and-messages#task-verbs)). A daemon from
+`get-task-attachment` are new ([Task verbs](/docs/control-protocol/verbs-agents-and-messages-part-2#task-verbs)). A daemon from
 before this answers the new verbs with `unknown_verb`.
 
 **`agent-transcript` over a link needs `transcripts`, which the default
@@ -211,14 +229,14 @@ sent `workspace_created` for the new name, for a workspace the herdr client
 already had, and `workspace.rename` sent nothing. Each now sends one
 `workspace_renamed` with the label `session.snapshot` then shows, as herdr's
 `workspace.rename` does. See
-[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#herdr-compatibility).
+[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#herdr-compatibility).
 
 **The new event `agent-seen`** says a finished pane was looked at, or marked
 unread again. A subscriber that names no types gets it.
 
 **The herdr socket reports a seen `done` pane as `idle`.** herdr's `done` is an
 idle agent nobody has looked at yet, and tuios's mapping did not read the
-seen bit. See [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#herdr-compatibility). What
+seen bit. See [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#herdr-compatibility). What
 changes for a herdr client:
 
 - `agent_status` is `done` only while the pane has a finished turn nobody has
@@ -233,7 +251,7 @@ OSC 7501 report to a pane. `tuios status` sends it when it has no terminal.
 **The herdr socket sends `tab_renamed` when a workspace is named.** A herdr
 tab is a tuios workspace, and naming one with `set-workspace-name` or herdr's
 `tab.rename` sent nothing to a `tab.renamed` subscriber. See
-[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#herdr-compatibility). What changes for a herdr
+[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#herdr-compatibility). What changes for a herdr
 client:
 
 - `tab_renamed` carries the tab's `tab_id`, its `workspace_id` and the new
@@ -287,7 +305,7 @@ working.
   (`completion_seq` goes up), or it sends the person mail.
 - A `settle` closes the pane's open `finished` item with the reason
   `dismissed`, as `dismiss-attention` does, and marks the turn seen.
-- The hook event `after-settle` exists (see [HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/HOOKS.md)).
+- The hook event `after-settle` exists (see [HOOKS.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/HOOKS.md)).
 
 **Asks of one agent take turns.** An `ask-agent` that comes while another
 ask of the same target runs no longer types over it, and no longer fails with
@@ -309,7 +327,7 @@ takes `stage:`.
 **Cards move on their own, and fan and start-agent take task.** The daemon
 moves a task card when it records a fact about the card's work, and sends the
 `task-changed` `staged` event with `reason` naming the fact (see
-[Task verbs](/docs/control-protocol/verbs-agents-and-messages#task-verbs)). `fan` takes `task` and `task_session` and stamps
+[Task verbs](/docs/control-protocol/verbs-agents-and-messages-part-2#task-verbs)). `fan` takes `task` and `task_session` and stamps
 the card with the fan it makes. `start-agent` takes `task` and claims the card
 for the pane it opens. Both answer with the card's row in `task`, and take
 `human_nonce` for the stamp or the claim. A daemon from before this refuses
@@ -338,6 +356,25 @@ link: the handshake, then the heartbeat. A link that carries traffic is not
 pinged, so its heartbeat now pings once the load is older than a minute. The
 fields are absent until a hello from the host carried a load.
 
+**list-hosts reports the path of a TRP link.** The row of a TRP host that is
+up has a `path` object. `carrier` is `quic` or `tcp`, and `remote` is the
+address that the packets go to. `rtt_ms` is the round trip now, and
+`min_rtt_ms` is the lowest one on this connection. `packets_sent` and
+`packets_lost` count from the start of the connection. They are absent on
+TCP. While this machine sends a copy to the host, `copy_rate` is the rate that
+the link allows copies, in bytes a second. `copy_delay_ms` is the delay that
+the link treats as part of the path. A `copy_rate` far below the speed of the
+network shows that the link holds copies back. `path` is absent for an SSH
+host, and in an answer to another machine.
+
+**list-hosts says how Tailscale reaches a host.** The row of a host that is up
+has a `route` object when its link uses a Tailscale address. `via` is `direct`,
+`relay` or `peer_relay`. `relay` names the relay, `addr` is the address of a
+direct path, and `asked_at` is the time of the answer. `list-hosts` takes
+`route`, which asks Tailscale again first. A copy that is slow and goes through
+a relay has a `relay` object in its transfer row, with `host` and `via`. An
+answer to another machine has no `route`.
+
 **send-agent-message takes a message in parts.** `text` is no longer
 required when `parts` is given. `parts` is the form `queue-prompt` takes. A
 message that fits 8 KiB and holds no image has its blocks put in place. Any
@@ -346,17 +383,17 @@ named in the body. A daemon from before this answers `text is required` for a
 message sent in parts alone.
 
 **queue-prompt takes host.** A message for a pane on a linked machine is
-passed there over the link. See [The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue).
+passed there over the link. See [The delivery queue](/docs/control-protocol/verbs-agents-and-messages-part-2#the-delivery-queue).
 
 **queue-prompt takes images.** A part may be `{"kind":"image","data":…}`. A
 daemon from before this answers `invalid_params` for the kind. See
-[The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue).
+[The delivery queue](/docs/control-protocol/verbs-agents-and-messages-part-2#the-delivery-queue).
 
 **queue-prompt takes a message in parts.** `text` is no longer required when
 `parts` is given, and the result gains `parts`, the count read. A message
 with a long paste can now put a file in the paste folder when it is typed. The
 queues are also bounded in bytes, 32 MiB a pane and 128 MiB in all, and
-`queue_full` covers both bounds. See [The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue).
+`queue_full` covers both bounds. See [The delivery queue](/docs/control-protocol/verbs-agents-and-messages-part-2#the-delivery-queue).
 A caller that sends only `text` sees no change.
 
 **A link checks that its host still answers.** A link that carried no frame
@@ -431,7 +468,7 @@ it makes records the caller's pane. What changes for a caller:
 
 **A pane's OSC 7501 reports are part of its state.** A program in a pane can
 report what it does with the Program Status Protocol (see
-[PROGRAM\_STATUS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/PROGRAM_STATUS.md)). What changes for a caller:
+[PROGRAM\_STATUS.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/PROGRAM_STATUS.md)). What changes for a caller:
 
 - `get-agent-state` and every `list-agents` entry gain `program_status`, the
   pane's records, the root first: `id` (absent for the root), `state`, `kind`,
@@ -492,7 +529,7 @@ new error codes `nothing_to_commit`, `merge_conflict`, `checkout_dirty`,
 
 **A pane lists its subagents.** The daemon keeps each subagent a pane's
 agent runs, not only the count (see
-[Each subagent](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#each-subagent)). What changes for a caller:
+[Each subagent](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#each-subagent)). What changes for a caller:
 
 - `get-agent-state` and every `list-agents` entry gain `subagent_list`: id,
   type, description, state (`running`, `done`, `failed`, `stopped`),
@@ -518,7 +555,7 @@ agent runs, not only the count (see
 **A pane counts the subagents its agent is running.** An agent that hands work
 to subagents and ends its turn reports `done` while they work, so the daemon
 keeps, per pane, the subagents its hooks reported starting and not yet
-stopping (see [Agent metadata](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#agent-metadata)). The reports
+stopping (see [Agent metadata](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#agent-metadata)). The reports
 come with the new verb [report-agent-activity](/docs/control-protocol/verbs-agents-and-messages#report-agent-activity), and
 `set-agent-state` is unchanged: `state` is still required, and its `activity`
 still takes the five events it did. What changes for a caller of the older
@@ -542,7 +579,7 @@ verbs:
 
 **A session's size follows its window\_size policy.** The daemon reads
 `[daemon] window_size` and a session's own `daemon.window_size` (see
-[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/SESSIONS.md#session-size-with-more-than-one-client)). With the
+[SESSIONS.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/SESSIONS.md#session-size-with-more-than-one-client)). With the
 default of that release, `smallest`, nothing changes. What changes for a caller:
 
 - `session-info` gains `window_size`, `session_width` and `session_height`.
@@ -620,7 +657,12 @@ back. At most 64 wait per machine and 256 in all; past that the send is
 from the far machine while the link stays up (a timeout, no room for another
 stream), and when earlier mail for that machine still waits or is being
 delivered, so it cannot arrive ahead of it. With the link up the queue is
-tried again at once, then after 1 second, doubling to 30 seconds. An error
+tried again at once, then after 1 second, doubling to 30 seconds. A message
+whose file does not arrive waits aside, and the messages after it go first.
+After 3 uploads that fail with the link up it is refused. An upload that the far
+machine answers with `busy`, `too_many_connections`, `daemon_upgrading` or
+`upgrade_try_again` does not count. The `waiting` rows of
+`agent-message-receipts` carry the `reason`. An error
 the far machine answers is returned as before and is not queued. What changes
 for existing callers:
 
@@ -630,6 +672,14 @@ for existing callers:
 - `dismiss-attention` on an `outbox` item discards the mail still waiting for
   that machine, and answers `for_host` and `discarded`.
 - `list-hosts` rows carry `queued`.
+- With `host`, the daemon copies each attachment when you send, and a file it
+  cannot read is refused then. A caller without the admin grant sends only files
+  in its own folder or its session's stash. A file is capped at 8 MB, and the
+  copies that wait at 256 MB. At the delivery the daemon puts each copy in the
+  far session's stash with `stash-put` and attaches the stored path. The copy goes
+  away when the mail is delivered, refused or discarded.
+- A message that is refused after it waited is mailed back to the pane that
+  sent it, from `tuios`, with the reason.
 - `tuios send-agent-message -s HOST:SESSION` falls back to this when the host
   is unreachable, instead of failing with `host_unreachable`.
 - A message queued from `human` arrives on the far machine as `claimed_human`:
@@ -665,7 +715,7 @@ the rules below are the CLI's. The verbs on the wire do not change.
   stash."). A file over 8 MB is refused before it is sent. The far daemon
   checks its link policy (`mail`) on `stash-list` and each `stash-put`, so a
   link without it refuses the message before it is sent. A message queued for
-  a host whose link is down keeps its paths as written.
+  a host whose link is down keeps a copy of each file, see below.
 
 **An agent on `needs_input` or `unknown` is not ready to be asked.** The
 states that count as ready are now `idle`, `done`, `errored` and `none`. They
@@ -713,7 +763,7 @@ agent in the middle of a long tool call looks the same.
 source or `harness_id`. Before it, the field changed only with a
 `set-agent-state` report. A consumer that read a new id as a sign of a new
 state report should read the state fields instead. The ten session-only
-integrations (see [Agent state](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#harness-integrations)) send it,
+integrations (see [Agent state](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#harness-integrations)) send it,
 so a pane running one of them now carries an id while its state comes from
 screen rules. Separately, the daemon forgets the harness pid a window's id was
 reported with when the detector sees the agent leave the pane. `set-agent-state`
@@ -763,7 +813,7 @@ text as the application decides, which for a shell is one command per line.
 
 **The submit key and paste come from the harness's manifest.** `ask-agent` and
 `fan` read the `[input]` block of the target pane's harness (see
-[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#typing-a-prompt)). Every bundled harness keeps
+[AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#typing-a-prompt)). Every bundled harness keeps
 the carriage return and the bracketed paste described above, so for them
 nothing changes on the wire, with one exception: for GitHub Copilot, a pane
 with focus reporting (DECSET 1004) on is sent a focus-in report (`ESC[I`)
@@ -831,6 +881,8 @@ newline redraws its input box, so output from it proves nothing.
 - The `settle` clock of `ask-agent` starts when the pane took the question,
   not when Enter was sent, so a pane that is quiet before it reacts is not
   counted as having answered.
+- Silence does not end an `ask-agent` while the pane's own report says
+  `working`. A rest state ends it only when the state holds for 300 ms.
 - `fan` records the new `prompt_status` value `stalled`, with a `prompt_note`,
   where it used to record `sent`. A prompt stays `pending` for the few seconds
   the check takes. A client that does not know `stalled` should treat it like
@@ -884,7 +936,9 @@ daemon's `humanNonceFor` (`internal/session/human_sender.go`). The verbs are
   `list-push` and `remove-push` are such acts.
 - The sender rules apply to both kinds: the caller is outside every pane,
   comes over the same kind of connection, and is the process that holds the
-  nonce when the kernel gives the process ids.
+  nonce when the kernel gives the process ids. The TRP server carries the
+  links of many machines in one process. It names each link to the daemon,
+  and a nonce from one link is refused on another.
 
 **A process inside a pane cannot act as the person.** The daemon reads the
 pid of every caller from its socket (`SO_PEERCRED` on Linux, `LOCAL_PEERPID`
@@ -971,7 +1025,7 @@ without attaching. What changes for an existing caller:
 - `not_human` is now raised by `respond` as well as `dismiss-attention`.
 - The harness manifest schema gains an optional `[answers]` block under a
   `needs_input` screen or title rule (see
-  [the answers block](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#the-answers-block)). `schema_version`
+  [the answers block](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#the-answers-block)). `schema_version`
   stays 1: an older build ignores the block, and a manifest without one loads
   as before. A block this build rejects fails the manifest's load.
 - The config file gains `[daemon] respond_from_shell`, false by default. It is
@@ -980,9 +1034,75 @@ without attaching. What changes for an existing caller:
   match exactly what they matched before; only the block is new.
 - Later, a `needs_input` screen rule gains the optional keys `show`,
   `tool_field`, `what_fields` and `hint_fields` (see
-  [a prompt drawn as a dialog](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#a-prompt-drawn-as-a-dialog)).
+  [a prompt drawn as a dialog](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#a-prompt-drawn-as-a-dialog)).
   An older build ignores them. The bundled Crush manifest uses them and
   declares answers for its permission dialog.
+
+**A lead answers for its children.** The new verb
+[set-lead-answers](/docs/control-protocol/verbs-agents-and-messages#set-lead-answers) lets a pane answer prompts of the agents
+it started. It is off for every pane. What changes for an existing caller:
+
+- An `approval` item gains `lead_offer`, the name of the agent that started the
+  pane, while its start-up prompt could be that agent's to answer.
+- `list-windows` and `pane-grants` gain `lead_answers`.
+- `agent-activity` gains the kind `answer`.
+- A manifest's `needs_input` rule gains the optional key `asks` (see
+  [what a prompt asks](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/AGENT_STATE.md#what-a-prompt-asks)). An older build
+  ignores it.
+
+**An agent that ended with no request.** When an agent that a lead started is
+killed or crashes, its pane stays, the lead gets one message, and the Inbox gets
+a `resume` item. What changes for an existing caller:
+
+- A `resume` item gains `ended` (why the agent ended), `batch` (the same on the
+  items of agents that ended together) and `waits_for` (`memory` or `turn`).
+- `resume-agent` answers `typed: false` with `waits_for` when the resume runs
+  later, with `memory` when memory is low. It names the options it leaves out in
+  `left_out`. It refuses an agent with `forbidden` when options are left out or
+  when the resumed agent has a wider permission mode than the caller.
+- `resume-agent` types only at an empty prompt. When the prompt can hold text, it
+  opens a new pane, answers `new_pane: true`, and `window_id` is the new pane. It
+  used to add the command to that text. An agent that tuios started runs in its
+  pane with no shell.
+- A `resume` item gains `left_out` (an agent with such options has no `batch`)
+  and `new_pane`. When a resumed agent does not start, its item comes back and
+  `ended` says why. Resume items stay through a crash of the daemon.
+- `start-agent`, `delegate` and `fan` take `low_memory`. Without it, a call from
+  an agent is refused with `not_ready` while memory is low.
+- `list-agents` gains `memory` while memory is low.
+
+**An agent asks the person for access.** The new verbs
+[request-access](/docs/control-protocol/verbs-agents-and-messages#request-access), [list-access](/docs/control-protocol/verbs-agents-and-messages#list-access) and
+[remove-access](/docs/control-protocol/verbs-agents-and-messages#remove-access) put a request for access in front of the person.
+What changes for an existing caller:
+
+- An `ask` item gains `access`: who asks, for what, the reason, and what it
+  means. Such an item is answered as a live upgrade is, only with
+  `upgrade_dialog` from a client attached on this machine.
+- In `access`, `who` is the program and the pane as tuios knows them. The item's
+  `name` is what the pane calls itself. For a machine, `listed` is its name in
+  `config.toml`, when that is another name. `name_warnings` holds plain warnings
+  about it. `agents` lists the agents whose prompts the answer covers.
+- `answer-ask` gains `prompts`, each as `WINDOW:PROMPT` from `agents`. An
+  answer whose `prompts` are not the agents that wait gives `applied` false with
+  reason `changed`.
+- A `forbidden` refusal for a missing grant names `request-access` in its hint.
+- A `finished` item gains `given`: the `id`, `machine` and `access` that the
+  person gave to another machine, and `with_key` when the access counts only
+  with the paired key of that machine. Such an item has no pane. Pass `id` to
+  [remove-access](/docs/control-protocol/verbs-agents-and-messages#remove-access) to take the access back. No other machine can
+  dismiss or snooze the item.
+
+**Trust per repository.** The new verb [trusted-repos](/docs/control-protocol/verbs-agents-and-messages#trusted-repos) lists,
+adds and removes the repositories whose work folders start trusted. The list is
+empty at first. What changes for an existing caller:
+
+- An `approval` item gains `trust_offer` while it is a folder trust prompt:
+  `prompt_id`, and `repo` and `name` when the repository can be trusted.
+- `agent-activity` gains the kind `trust`.
+- A manifest's `needs_input` rule gains the optional key `folder_trust`, and its
+  `[launch]` table gains `trust_args` and `trust_flag_once`. An older build
+  ignores them.
 
 **Approvals answered from the Inbox.** The new verbs `request-approval` and
 `reply-approval` let a harness hook hold a permission prompt until the person
@@ -1170,7 +1290,7 @@ no marks is unaffected by all of this. What changes for everyone else:
 
 **The Inbox has a seventh kind, `ask`.** The new verb `ask-human` puts a
 question to the person as an Inbox item, and the new verb `answer-ask` is how
-the person's client answers it (see [ask-human](/docs/control-protocol/verbs-agents-and-messages#ask-human)). What changes for
+the person's client answers it (see [ask-human](/docs/control-protocol/verbs-agents-and-messages-part-2#ask-human)). What changes for
 existing callers:
 
 - `list-attention` can return items of kind `ask`, and its `counts` object has
@@ -1406,7 +1526,7 @@ second leaves the answer as it was, `unplaced: true`.
 new: `review-diff`, `review-note`, `send-review`, `compare-fan`,
 `verify-fan`, `keep-fan`, `mark-attention`, `agent-activity`,
 `queue-prompt`, `list-queued`, `cancel-queued` and `get-approval` (see
-[Agent review, triage and queue verbs](/docs/control-protocol/verbs-agents-and-messages#agent-review-triage-and-queue-verbs)).
+[Agent review, triage and queue verbs](/docs/control-protocol/verbs-agents-and-messages-part-2#agent-review-triage-and-queue-verbs)).
 Every one is built; none answers `internal` with "not built yet" any more.
 The older verbs change as follows, and a
 caller that sends nothing new is answered as before:
@@ -1449,7 +1569,7 @@ caller that sends nothing new is answered as before:
   approvals with the shipped rules, where it used to mark nothing.
 
 **The activity ring is built.** `agent-activity` answers (see
-[agent-activity](/docs/control-protocol/verbs-agents-and-messages#agent-activity)) instead of `internal`, and these older
+[agent-activity](/docs/control-protocol/verbs-agents-and-messages-part-2#agent-activity)) instead of `internal`, and these older
 verbs change:
 
 - `set-agent-state` records `activity` in the pane's activity ring when the
@@ -1518,7 +1638,7 @@ who calls two of them, and a client that draws metadata now has some to draw:
 
 **The delivery queue is built.** `queue-prompt`, `list-queued` and
 `cancel-queued` now work (see
-[The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue)), and no longer answer "not built
+[The delivery queue](/docs/control-protocol/verbs-agents-and-messages-part-2#the-delivery-queue)), and no longer answer "not built
 yet". What changes for a caller that uses none of them: nothing, since a pane
 has no queue until something is queued. For one that does:
 
@@ -1536,14 +1656,26 @@ has no queue until something is queued. For one that does:
 - `get-agent-state` and `list-agents` report `queued` as the pane's queue
   length, and the synced window state carries a non-zero `agent_queued` while
   something waits. A client that does not know the field drops it.
-- An Inbox question may carry the summary "Your queued message was typed,
-  but NAME did not take it. Look at the pane.", on the pane's blocking key, for a
-  queued message the agent showed no sign of taking. It is an ordinary
-  `question` item and closes like one. It also closes, and the stalled
-  message leaves the queue, when the pane shows within ten minutes that it
-  took the message after all: it turns `working`, or its screen shows a turn
-  running with its input box empty. A finished turn or a `needs_input` does
-  not drop the message, since it may still be in the box.
+- If tuios cannot confirm delivery, the Inbox asks the person to check
+  the pane before sending the message again. A `notice` says "tuios cannot
+  confirm that NAME received the queued message. Check the pane before
+  you send it again." If the agent takes the message within ten minutes,
+  the notice closes. The message can still be in the input box when a
+  turn ends or the agent asks a question.
+- An upgrade can interrupt a delivery. If a message may already be in
+  the pane, the queue asks the person before it types the message again.
+  A pane timestamp alone does not confirm delivery.
+  If the conversation changes or the sender loses access, the question
+  explains the change. Check the pane before you select "Type it again".
+  The queue saves the delivery status separately from the question.
+- When a menu, a prompt or a small pane delays delivery, `list-queued`
+  gives the reason in `waits`. After ten minutes the Inbox shows
+  "A queued message waits because " and the reason. A draft has its own
+  notice. The notice closes when the message leaves the queue.
+- If a pane closes with unsent messages, the Inbox shows one notice.
+  The notice names the sender for one message or gives the count for several messages.
+  If the agent leaves an open pane, the Inbox names the sender of each unsent message in a separate notice.
+  The Inbox excludes messages with an unknown outcome.
 - `[agents.queue] max` is read at start and again when the config file
   changes.
 - One message per rest holds across an emptied queue: a message queued just
@@ -1554,7 +1686,7 @@ has no queue until something is queued. For one that does:
 - For a pane whose harness cannot show working (the daemon counts its output
   as taking a message), a rest after a typed message is also output followed
   by 5 seconds of silence, since such a pane may never change state.
-- `cancel-queued` of a stalled message closes its question, and the messages
+- `cancel-queued` of a stalled message closes its notice, and the messages
   behind it are typed at the pane's next rest, not in the rest the stalled one
   was typed into: its text may still sit in the agent's input box.
 - A linked machine that gave no name drops, with `cancel-queued`, only what it

@@ -6,9 +6,9 @@ icon: Braces
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol-verbs.md at 016f5c5e64e7b50e60053dd2d277603350baf8e6. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
+This page is one part of `docs/protocol-verbs.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/016f5c5e64e7b50e60053dd2d277603350baf8e6/docs/protocol-verbs.md). The [Protocol Verbs](/docs/protocol-verbs) page lists every part.
 
 ## `detach-client` <Since verb="detach-client" /> [#detach-client]
 
@@ -57,13 +57,78 @@ Report the display a new pane of the session gets now: WAYLAND\_DISPLAY naming t
 {"id":1,"verb":"display-env","params":{"session":"work"}}
 ```
 
+## `env-approve` <Since verb="env-approve" /> [#env-approve]
+
+Approve the exact text of a .tuios-env file, so new shells in its folder get its variables. Only the person approves. A caller in a pane is refused with forbidden, and the approval panel opens on the screen instead. The call is refused when the file changed after the caller read it.
+
+| Param  | Type   | Required | Default | Description                                             |
+| ------ | ------ | -------- | ------- | ------------------------------------------------------- |
+| `path` | string | yes      |         | The absolute path of the .tuios-env file.               |
+| `hash` | string | yes      |         | The hash env-show returned for the text the person saw. |
+
+| Result field | Type   | Description                                |
+| ------------ | ------ | ------------------------------------------ |
+| `file`       | object | The approved file, as env-show returns it. |
+
+```json
+{"id":1,"verb":"env-approve","params":{"path":"/home/me/src/app/.tuios-env","hash":"9f86d0..."}}
+```
+
+## `env-list` <Since verb="env-list" /> [#env-list]
+
+List the approved .tuios-env files. A new shell pane gets the variables of every approved file from its folder up to the home folder. Each file has a status: approved, changed (an edit cancelled the approval), or unused with the reason.
+
+No params.
+
+| Result field | Type   | Description                                                                                                    |
+| ------------ | ------ | -------------------------------------------------------------------------------------------------------------- |
+| `files`      | array  | One object for each approved file: path, status, sha256 (of the text that was approved) and approved\_at.      |
+| `warning`    | string | Why the approvals file on disk is not used, or empty. tuios does not use a file that others can read or write. |
+
+```json
+{"id":1,"verb":"env-list"}
+```
+
+## `env-revoke` <Since verb="env-revoke" /> [#env-revoke]
+
+Remove the approval of a .tuios-env file. New shells do not get its variables. Shells that are open keep them.
+
+| Param  | Type   | Required | Default | Description                               |
+| ------ | ------ | -------- | ------- | ----------------------------------------- |
+| `path` | string | yes      |         | The absolute path of the .tuios-env file. |
+
+| Result field | Type | Description                           |
+| ------------ | ---- | ------------------------------------- |
+| `revoked`    | bool | False when the file was not approved. |
+
+```json
+{"id":1,"verb":"env-revoke","params":{"path":"/home/me/src/app/.tuios-env"}}
+```
+
+## `env-show` <Since verb="env-show" /> [#env-show]
+
+Read one .tuios-env file as the approval panel shows it. The path must name a file called .tuios-env. A symbolic link, a file that others can write and a file larger than 64 KiB are not read: reason says why.
+
+| Param  | Type   | Required | Default | Description                               |
+| ------ | ------ | -------- | ------- | ----------------------------------------- |
+| `path` | string | yes      |         | The absolute path of the .tuios-env file. |
+
+| Result field | Type   | Description                                                                                                                            |
+| ------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`       | object | The file: path, hash (SHA-256 of the text), content, problems (lines that set nothing), approved, and reason when tuios cannot use it. |
+
+```json
+{"id":1,"verb":"env-show","params":{"path":"/home/me/src/app/.tuios-env"}}
+```
+
 ## `kill-session` <Since verb="kill-session" /> [#kill-session]
 
 Terminate a session and every window in it.
 
-| Param     | Type   | Required | Default | Description           |
-| --------- | ------ | -------- | ------- | --------------------- |
-| `session` | string |          |         | Session to terminate. |
+| Param           | Type   | Required | Default | Description                                                                                                                                                  |
+| --------------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `session`       | string |          |         | Session to terminate.                                                                                                                                        |
+| `if_session_id` | string |          |         | The id of the session, as list-sessions gives it. When the session with this name has another id now, nothing is changed and the error is condition\_failed. |
 
 ```json
 {"id":1,"verb":"kill-session","params":{"session":"work"}}
@@ -85,7 +150,7 @@ No params.
 
 ## `list-sessions` <Since verb="list-sessions" /> [#list-sessions]
 
-List all sessions the daemon holds.
+List all sessions the daemon holds. A window with agent\_state done has done\_seen true if a viewer saw its latest finished turn. Older daemons omit done\_seen. Treat a missing mark as unread. A window that rests after a turn has finished\_unread true until a viewer sees it.
 
 No params.
 
@@ -141,10 +206,11 @@ Create a session in the daemon, with its first window. The session runs detached
 
 Rename a session. The new name is what ls lists, what attach and every verb take, and what new panes get as TUIOS\_SESSION. The old name still reaches the session for panes that already run. The session's display label is cleared.
 
-| Param     | Type   | Required | Default | Description                                                                                                              |
-| --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `session` | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
-| `name`    | string |          |         | The new name. It must be unique, must not be empty, and must not hold a slash, a backslash or a control character.       |
+| Param           | Type   | Required | Default | Description                                                                                                                                                  |
+| --------------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `session`       | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one.                                     |
+| `name`          | string |          |         | The new name. It must be unique, must not be empty, and must not hold a slash, a backslash or a control character.                                           |
+| `if_session_id` | string |          |         | The id of the session, as list-sessions gives it. When the session with this name has another id now, nothing is changed and the error is condition\_failed. |
 
 | Result field | Type   | Description                                                                      |
 | ------------ | ------ | -------------------------------------------------------------------------------- |
@@ -163,6 +229,10 @@ Report details about one session.
 | Param     | Type   | Required | Default | Description                                                                                                              |
 | --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `session` | string |          |         | Session name. Omit from a pane for the pane's own session, and from outside every pane for the most recently active one. |
+
+| Result field | Type   | Description                                                        |
+| ------------ | ------ | ------------------------------------------------------------------ |
+| `start_dir`  | string | The folder that a new pane opens in when the session has no panes. |
 
 ```json
 {"id":1,"verb":"session-info","params":{"session":"work"}}
@@ -246,22 +316,24 @@ Report the session's ssh agent link: the path that new panes get as SSH\_AUTH\_S
 
 Switch an attached client to another session in place, as go-to does. The client is the one named by client, else the one showing session, else the one showing the caller's own session from a pane, else the only one attached.
 
-| Param     | Type   | Required | Default | Description                                                                                       |
-| --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `name`    | string |          |         | Session to switch to.                                                                             |
-| `host`    | string |          |         | Machine from the client's \[hosts] table that holds the session. Omit, or local, for this daemon. |
-| `create`  | bool   |          | `false` | Create the session when it does not exist.                                                        |
-| `cwd`     | string |          |         | With create, the directory the new session's windows start in.                                    |
-| `session` | string |          |         | Session the client to switch shows.                                                               |
-| `client`  | string |          |         | Id of the client to switch, from list-clients.                                                    |
+| Param     | Type   | Required | Default | Description                                                                                                                     |
+| --------- | ------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | string |          |         | Session to switch to.                                                                                                           |
+| `host`    | string |          |         | Machine from the client's \[hosts] table that holds the session. Omit for this daemon. local is the machine the client runs on. |
+| `create`  | bool   |          | `false` | Create the session when it does not exist.                                                                                      |
+| `cwd`     | string |          |         | With create, the directory the new session's windows start in.                                                                  |
+| `session` | string |          |         | Session the client to switch shows.                                                                                             |
+| `client`  | string |          |         | Id of the client to switch, from list-clients.                                                                                  |
+| `window`  | string |          |         | Pane of the session to go to, by id or name. Not with create.                                                                   |
 
-| Result field | Type   | Description                                                       |
-| ------------ | ------ | ----------------------------------------------------------------- |
-| `session`    | string | Session the client now shows.                                     |
-| `host`       | string | Machine the session is on. Absent for this daemon.                |
-| `client_id`  | string | Id of the client that switched.                                   |
-| `created`    | bool   | True when create made the session on this daemon.                 |
-| `already`    | bool   | True when the client already showed the session. Nothing changed. |
+| Result field | Type   | Description                                                                                                                   |
+| ------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `session`    | string | Session the client now shows.                                                                                                 |
+| `host`       | string | Machine the session is on. Absent for this daemon.                                                                            |
+| `client_id`  | string | Id of the client that switched.                                                                                               |
+| `created`    | bool   | True when create made the session on this daemon.                                                                             |
+| `already`    | bool   | True when the client already showed the session. Nothing changed.                                                             |
+| `asked`      | bool   | True when the client asked its person first, because it shows this daemon through a host link. The answer does not come back. |
 
 ```json
 {"id":1,"verb":"switch-session","params":{"name":"api"}}

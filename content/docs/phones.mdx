@@ -1,224 +1,81 @@
 ---
 title: Phones
-description: The tuios phone app for Android shows what your agents need and lets you answer. Pair it with tuios pair, stream panes to it, and send it Inbox items by Web Push. The app is experimental.
+description: Pair the phone app with a test machine to check on agents and view a terminal.
 icon: QrCode
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
-import { Card, Cards } from 'fumadocs-ui/components/card';
-import { Since } from '@/components/mdx/since';
 
-<Since command="pair" />
-
-tuios-mobile is the tuios app for phones, foldables and tablets, on Android first. It shows what your agents need from you, and lets you answer.
-
-<Callout type="warn" title="Experimental">
-The phone app is new. Its screens and its settings can change in a release. There is no store release yet: build the Android app from the tuios repository (see [Build the app](#build-the-app)). An iOS app comes later.
+<Callout type="warn" title="Early alpha">
+Use a test machine with tuios v0.14.0. Start with **Only look**.
+The app can lose drafts or send an incomplete command. Keep a separate copy of important text.
 </Callout>
 
-## The app
+**Only look** shows terminals and agent activity. It does not let the phone send anything.
+**See and answer agents** also allows the phone to read conversations, reply and approve commands.
 
-<Shot
-  name="phone-inbox-approve"
-  alt="Two phone screens. The left one is the Inbox, with an approval card that has Deny and Allow, and a list of other agents that wait. The right one is the approve sheet, with Allow once, Always allow and Deny, and a field to tell the agent what to do instead."
-  width={1080}
-  height={1160}
-  caption="The Inbox, and the approve sheet of one approval"
-/>
+Neither Google Play nor the App Store offers this alpha.
 
-- **Inbox.** The first approval shows as a card with Allow and Deny. The approve sheet adds Always allow and a reply. Below the card are the other items that wait, the agents that work and the agents that failed. Search by agent, session, machine, harness or question. A pill names the machine.
-- **Agents, sessions, machines and settings.** Open an agent to read its thread. Open a session to see its panes.
-- **Panes.** A phone shows one pane at a time. A tablet or an open foldable draws the layout of the session as tiles, with the panes that wait first. A key bar shows when no hardware keyboard is there. A mouse and a trackpad work.
-- **Foldables.** The app reads the fold and keeps content off the hinge.
-- **Notifications.** A notification has Allow, Deny and a reply, also while the app is in the background. The app asks for the permission once: after you add the first computer, or when you turn notifications on.
+## Install on Android
 
-The app is a client of the tuios daemon on your computer. It connects over [TRP](/docs/trp) (`tuios://`) when the computer runs `tuios server --listen`. Otherwise it connects over SSH with `tuios stdio-proxy`.
+Use a 64-bit ARM phone with a camera and Android 8.0 or later.
+Keep Google Play Protect on. Stop if Android cannot verify the developer.
 
-### Pane size
+1. On your computer, open [the release files](https://github.com/Gaurav-Gosain/tuios/releases/tag/v0.14.0).
+2. Under **Assets**, download `tuios-mobile-0.14.0-alpha.1.apk` and `tuios-mobile-0.14.0-alpha.1.apk.sha256`. The Android archive contains the terminal program.
+3. Open a terminal in the download folder. Run the command for your system.
 
-On a phone, the app asks for the grid that fits the screen at the text size in use: about 45 columns. It holds a size lease on the pane and renews it every 10 seconds.
+| System | Command |
+| --- | --- |
+| Linux | `sha256sum tuios-mobile-0.14.0-alpha.1.apk` |
+| macOS | `shasum -a 256 tuios-mobile-0.14.0-alpha.1.apk` |
+| PowerShell | `Get-FileHash tuios-mobile-0.14.0-alpha.1.apk -Algorithm SHA256` |
 
-- While no tuios client shows the session, the daemon sizes the pane to the phone.
-- While a tuios client shows the session, the pane keeps the size of that client. The phone draws it smaller, and you pan it sideways.
-- With `window_size = "latest"` in `[daemon]`, the phone counts as a client. Input on the phone gives the pane the phone's size. Input in the tuios client takes the size back.
-- On a tablet or an open foldable, the app asks for no size.
+Compare all 64 digits with the checksum in the `.sha256` file. Ignore letter case.
+**If they differ, delete the APK and stop.**
 
-When the phone leaves the pane, the lease ends and the pane goes back to the size that its clients ask for.
+1. Copy the verified APK to the phone. Open it in the file manager.
+2. If Android blocks the file manager, tap **Settings**. Enable **Allow from this source** only for that file manager.
+3. Return to the APK. Tap **Install**.
+4. Open **Settings > Apps > Special app access > Install unknown apps**. Select the file manager.
+5. Turn off **Allow from this source**.
 
-### Other ways to use tuios on a phone
+## Build for iPhone [#build-the-app]
 
-- Open tuios-web in the browser on the phone. Keep tuios-web on `localhost` and reach it over Tailscale or an ssh tunnel, or start it with a password. See [Reaching it from another device](/docs/web#reaching-it-from-another-device).
-- Use [Collie](https://github.com/AltanS/collie) to talk to agents. Collie has its own pairing. It does not use `tuios pair`.
-
-## How the daemon serves a phone
-
-The tuios daemon has the parts that a phone client needs:
-
-- `tuios pair` adds a phone's ssh key with a QR code. You do not copy a key by hand.
-- `stream-pane` sends one pane to the phone as plain terminal bytes.
-- `agent-transcript` gives the phone an agent's conversation as data.
-- Web Push sends Inbox items to the phone while it sleeps.
+Use an iPhone with iOS 17 or later. You need a Mac with Xcode, Go 1.27.5 and an Apple Account.
+Follow the [signing, build and installation steps](https://github.com/Gaurav-Gosain/tuios/blob/v0.14.0/docs/MOBILE.md#build-for-iphone).
+The build passed its test. Installation on a device still needs testing.
+Free development profiles expire after seven days. Renew both profiles, then build and install the app again.
 
 ## Pair a phone
 
-Run `tuios pair` in a terminal on the machine:
+1. Connect both devices to the same trusted network. Check that the test machine accepts SSH connections.
+2. In a terminal outside tuios on that machine, run `tuios pair`.
+   Keep the code and link private. The code expires after five minutes by default.
+3. On the phone, tap **Scan the code**. Scan the code or tap **Paste** to use the link.
+4. Check both device names. Compare all six digits on both screens.
+   If anything differs, tap **Cancel**. Press Enter on the computer to refuse the request.
+5. On the computer, type `3` for **Only look**. Press Enter.
+6. If the app asks, run `tuios config apply` outside tuios on the computer.
+7. Wait for the connection. Tap **Open Home** if it appears.
 
-```bash
-tuios pair --name phone
-```
+## Before you reply
 
-<Steps>
-<Step>
+A late alert can change the conversation. Another agent can take the same pane.
+If you enable replies, check the machine, pane, agent and question in the terminal before you send.
+If the connection fails, check **Outbox** and the machine before you try again.
 
-Scan the QR code with the tuios phone app.
+Large text can push controls off the screen. Close the keyboard to read warnings.
+Stop if you cannot read the full command.
 
-</Step>
-<Step>
+## Alerts [#web-push-to-a-phone]
 
-Compare the check code and the key fingerprint on the screen with the ones on the phone.
+Android needs a UnifiedPush distributor to receive alerts while the app is closed.
+The closed iPhone app receives no alerts. The lock screen can show old information.
+The iPhone app lacks web previews and sharing into tuios.
 
-</Step>
-<Step>
+## Remove a phone
 
-Type `y` to accept the key.
-
-</Step>
-</Steps>
-
-```
-A device asks to pair.
-  Name:  phone
-  Check: 482916
-  Key:   ECDSA SHA256:...
-  From:  192.168.1.23:51734
-  Allow: list, mail
-Compare the check code and the key with the phone. Add this key? [y/N]
-```
-
-The phone must reach this machine, for example on the same Wi-Fi network or on your tailnet. tuios puts the MagicDNS name of the machine in the code when Tailscale answers, then up to three LAN addresses.
-
-The code works one time, for 5 minutes. It stops after three wrong requests. Anyone who sees the code can try to pair until the phone does, so do not show it on a shared screen.
-
-### Type an address
-
-In the app, choose **Type an address** to pair with no QR code. Give `host:port` for SSH, or `tuios://host:port` for TRP. Then add the key that the app shows to `~/.ssh/authorized_keys` on the computer, with `command="tuios stdio-proxy --as phone"`.
-
-### What pairing changes
-
-tuios changes two files, in this order:
-
-1. It adds a new `[hosts.phone]` table to `config.toml`. The table sets what the phone may do. When tuios cannot write the table, it stops and does not add the key.
-2. It adds one line to `~/.ssh/authorized_keys`. The line ends in `tuios-pair:phone`.
-
-```
-command="/usr/bin/tuios stdio-proxy --as phone",restrict ecdsa-sha2-nistp256 AAAA... tuios-pair:phone
-```
-
-The key can only run `tuios stdio-proxy --as phone`. `restrict` stops port forwards, agent forwards and a terminal.
-
-By default the phone gets `list` and `mail`:
-
-- `list` lets the phone read listings, pane captures, screenshots, agent state, the Inbox and the event stream. It also lets the phone stream a pane.
-- `mail` lets the phone send and read agent mail.
-
-The phone cannot start programs, type into panes or answer prompts. To allow more, give `--allow`:
-
-```bash
-tuios pair --name phone --allow list,mail,open,write
-```
-
-See [What another machine may do here](/docs/configuration/permissions#what-another-machine-may-do-here) for each capability.
-
-### Safety checks
-
-- tuios refuses a device name that a `[hosts]` table has, that another paired key uses, or that is the name of this machine. Case does not matter.
-- tuios refuses a pairing request from this machine, or from a machine in `[hosts]`. A program on such a machine can read the code from the screen, and that program is not the phone. Use `--accept-local` only for a phone emulator, or for a machine that runs tailscaled in userspace mode.
-- The key must be ECDSA P-256, Ed25519, or RSA with 3072 bits or more. A key that is in the file already is refused.
-- tuios refuses an authorized keys file that sshd would not read: one that anyone can write to, or that another user owns.
-- `--yes` accepts the key with no question. Use it for tests only.
-
-### Remove a phone
-
-1. Delete the line that ends in `tuios-pair:phone` from `~/.ssh/authorized_keys`.
-2. Delete the `[hosts.phone]` table from `config.toml`.
-
-Every flag and the pairing protocol are in [`tuios pair`](/docs/cli-reference/commands-for-other-machines#tuios-pair).
-
-## Stream a pane
-
-A phone client streams one pane with the `stream-pane` verb. It gets a snapshot of the screen, then the output as it comes. After a dropped connection, it resumes from where it stopped when the daemon still holds that output.
-
-A phone screen is small. The phone can hold the pane at most at its own size with a size lease. The lease changes only that pane, never the session or the other panes. When the phone stops renewing the lease, the pane goes back to its old size after 30 seconds.
-
-The phone acts for you with `attach-presence`. That gives its connection your nonce without a full attach, so it can answer an approval or read a transcript. A process in a pane cannot get it. See [Control Protocol](/docs/control-protocol/verbs-other-machines#stream-pane).
-
-## Web Push to a phone
-
-A phone can get Inbox items by Web Push. The phone does not keep a connection to tuios. Its push service, or a UnifiedPush distributor such as the ntfy app, wakes it. Web Push needs no provider in `[notify]`.
-
-The phone client registers itself with the `register-push` verb. You can also register a phone from a terminal:
-
-```bash
-tuios notify push register --device pixel --subscription pixel.json
-tuios notify push ls
-tuios notify push rm pixel
-```
-
-- `register` reads the push subscription from a file, or from stdin with `-`. The subscription holds secrets, so the command line never takes them.
-- `--kind` picks the Inbox kinds to push. Give it once for each kind. The default is `approval`, `plan`, `ask` and `question`.
-- A second `register` with the same `--device` replaces the phone.
-- `ls` shows each phone and the daemon's VAPID public key. A phone client needs that key before it subscribes.
-
-```
-$ tuios notify push ls
-pixel: https://push.example.net, approval, plan, ask, question
-VAPID public key: BCM4cML1lw6X1BHn3-nOS6-QtjYUql5FDx-etpdO8RHCTTipUMWpGY46YBB4bLwbc31yGx_O9LQVABj-B0Dqvp0
-```
-
-Only you can register, list or remove a phone. Run these commands in a terminal outside tuios. From a pane, the daemon refuses them with `not_human`.
-
-### What the phone gets
-
-- When an item opens, tuios encrypts it for each phone that asked for its kind, and sends it to the phone's push service.
-- When the item closes, tuios sends a close, so the phone can remove the notification.
-- tuios tries a failed push again after 1, 4 and 15 seconds.
-- When the push service says that the phone is gone, tuios removes the phone and opens an Inbox item about it.
-- An item from another machine is not pushed. That machine pushes to its own phones.
-- `max_per_hour` applies to each phone. `enabled = false` in `[notify]` stops new pushes, but a phone still gets the close of an item.
-
-Each registration opens an Inbox item named `phone NAME` that says who registered the phone. Check the item. Remove a phone that you do not know with `tuios notify push rm NAME`.
-
-### Configure it
-
-```toml
-[notify.webpush]
-subject = "https://example.com/tuios-contact"   # optional
-allow_insecure = false
-```
-
-`subject` is a URL or `mailto:` address that a push service can use to contact you. `allow_insecure = true` lets tuios send to a push service on a loopback or private address. Without it, tuios does not send to such an address, and a push never follows a redirect. See [Web Push](/docs/configuration/other-tables#web-push).
-
-The phones and the VAPID key are in the state directory, in `push/`, with mode 600.
-
-## Build the app
-
-The app is built with [MyGo](https://github.com/Gaurav-Gosain/mygo). Its module is `cmd/tuios-mobile` in the tuios repository, and it builds outside the Go workspace:
-
-```bash
-go install github.com/Gaurav-Gosain/mygo/cmd/mygo@VERSION   # the version in cmd/tuios-mobile/go.mod
-cd cmd/tuios-mobile
-GOWORK=off mygo build -platform android/arm64 .   # writes dist/android/*.apk
-GOWORK=off mygo dev -platform android .           # runs it on the device that adb reaches
-```
-
-The [README of the app](https://github.com/Gaurav-Gosain/tuios/blob/main/cmd/tuios-mobile/README.md) has a scratch SSH server to try it, and the checks that it runs.
-
-## Related
-
-<Cards>
-  <Card title="Push Notifications" href="/docs/push-notifications" description="ntfy, Pushover and webhooks for the Inbox" />
-  <Card title="Remote over TRP" href="/docs/trp" description="The tuios:// link that the app uses" />
-  <Card title="Remote Hosts" href="/docs/remote-hosts" description="Links between machines and what each may do" />
-  <Card title="Agent Inbox" href="/docs/agent-inbox" description="The items a phone gets" />
-  <Card title="Control Protocol" href="/docs/control-protocol" description="stream-pane, attach-presence and agent-transcript" />
-</Cards>
+Run `tuios hosts remove DEVICE` on each test machine. Replace `DEVICE` with the paired device name.
+On the phone, open the machine menu. Tap **Forget this machine**, then **Forget**.
+Uninstall the app. On Android, delete the APK.

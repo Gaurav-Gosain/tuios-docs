@@ -18,8 +18,9 @@ It is a separate binary from `tuios`, so the main binary contains no web server.
 A browser that opens `tuios-web` gets a shell as the user who runs it. Set a password to control who connects. See [Who can connect](#who-can-connect).
 </Callout>
 
-<Callout title="Upgrading from v0.8.0" type="info">
-In v0.8.1, a bind to an address other than `localhost` needs a password. See [Upgrade from v0.8.0](#upgrade-from-v080).
+<Callout title="Upgrading from v0.13.3" type="info">
+`tuios-web` now requires a password even on `localhost` and `127.0.0.1`.
+Add `--random-password` or `--password-file FILE` to your start command.
 </Callout>
 
 ## Install
@@ -55,17 +56,17 @@ go install github.com/Gaurav-Gosain/tuios/cmd/tuios-web@latest
 ### Start the server
 
 ```bash
-tuios-web
+tuios-web --random-password
 ```
 
-It listens on `http://localhost:7681`, and for WebTransport on UDP port 7682 of the same host.
+Keep the terminal open. The server prints a new password each time it starts.
 
 </Step>
 
 <Step>
 ### Open it
 
-Go to [http://localhost:7681](http://localhost:7681). The page picks the best transport on its own.
+Go to [http://localhost:7681](http://localhost:7681). Enter the user name `tuios` and the password from the terminal.
 
 <Shot
   name="web"
@@ -83,7 +84,7 @@ By default every browser attaches to one daemon session called `web`, created th
 
 ## Reaching it from another device
 
-A bind to an address other than loopback needs TLS and a password. TLS encrypts the keystrokes. The password controls who connects. `tuios-web` does not start without both, and it prints the commands to use.
+By default, a network address requires TLS and a password. TLS encrypts the keystrokes. The password controls who connects.
 
 A password from a file or from `TUIOS_WEB_PASSWORD` gets a warning at start when it is shorter than 12 characters. `tuios-web` does not slow down wrong guesses. Use `--random-password`, or a longer password.
 
@@ -95,13 +96,9 @@ tuios-web --host 0.0.0.0 --auto-tls --random-password
 # HTTPS from a certificate you already have, and a password in a file
 tuios-web --host 0.0.0.0 --cert cert.pem --key key.pem \
   --password-file ~/.config/tuios/web-password
-
-# Plain HTTP and no password, only on a network you trust.
-# --no-auth needs the address of one interface.
-tuios-web --host 192.168.1.20 --insecure --no-auth
 ```
 
-`tuios-web` refuses `--no-auth` on `0.0.0.0` and `::`. These addresses also listen on this machine. `tuios-web` checks the Host header only on a loopback address, so a web page in your browser could open a shell there (DNS rebinding). Give `--no-auth` the address of one interface, or set a password.
+`tuios-web` refuses `--no-auth` on `0.0.0.0` and `::`. These addresses also listen on this machine. `tuios-web` checks the Host header only on a loopback address, so a web page in your browser could open a shell there (DNS rebinding). On a network interface, `--no-auth` requires TLS. Use a password on shared machines.
 
 An empty `--host` listens on `localhost`. `tuios-web` still asks for a password or `--no-auth`, and for TLS or `--insecure`.
 
@@ -134,7 +131,7 @@ On phones and tablets, `tuios-web` adds a key bar with the prefix key and button
 | `--random-password` | off | Make a new password at start and print it |
 | `--password-file` | | Read the password from the first line of this file. The file must be yours, with mode 600 or 400. On Windows, only you, SYSTEM and Administrators may read it. |
 | `--user` | `tuios` | User name that the browser must give with the password |
-| `--no-auth` | off | Serve a non-loopback address with no password. Not with `0.0.0.0` or `::` |
+| `--no-auth` | off | Allow connections without a password. Anyone who can reach the port gets a shell. |
 | `--allow-host` | | On a loopback `--host`, also accept this host name in the Host header. Give the name with no port. Repeatable. |
 | `--read-only` | off | Ignore all input from browsers |
 | `--max-connections` | `0` | Maximum concurrent connections. `0` means no limit. |
@@ -147,7 +144,7 @@ On phones and tablets, `tuios-web` adds a key bar with the prefix key and button
 All the appearance flags of `tuios` also work here and apply to every browser session: `--theme`, `--border-style`, `--dockbar-position`, `--show-keys`, `--shared-borders`, `--ascii-only`, `--no-animations` and the rest. `tuios-web --help` lists them. They are layered over your config file the same way `tuios` layers them.
 
 ```bash
-tuios-web --theme nord --show-keys
+tuios-web --random-password --theme nord --show-keys
 ```
 
 `tuios-web` starts the daemon if it is not running. If the daemon cannot start, it logs a warning and falls back to ephemeral sessions, which do not persist.
@@ -242,7 +239,7 @@ Every browser that opens `tuios-web` gets a shell on this machine. Go-to (<kbd>C
 
 `tuios-web` reads the password from one of these:
 
-- `--random-password`: `tuios-web` makes a new password at each start. It prints the password and a URL that holds it.
+- `--random-password`: `tuios-web` makes a new password at each start. It prints the password in the terminal.
 - `--password-file <path>`: `tuios-web` reads the first line of the file. The file must belong to you, with mode 600 or 400. On Windows, only you, SYSTEM and Administrators may read or change it.
 - `TUIOS_WEB_PASSWORD`: `tuios-web` reads this environment variable. It does not pass the variable to panes. Your own processes can still read it from `/proc`, so use `--password-file` if you can.
 
@@ -259,9 +256,9 @@ What `tuios-web` needs depends on the address:
 
 | `--host` | Password | What happens |
 |---|---|---|
-| `localhost` or another loopback address | Optional | With no password, other users on this machine can connect. `tuios-web` prints one line at start to say so. |
+| `localhost` or another loopback address | Required by default | Use `--no-auth` only if you are the only user on this machine. |
 | `0.0.0.0` or `::` | Required | `tuios-web` does not start without a password. `--no-auth` is refused. |
-| Any other address, or an empty `--host` | Required | `tuios-web` does not start without a password or `--no-auth`. |
+| Other network addresses | Required by default | If you use `--no-auth`, enable TLS. |
 
 With a password, sessions use WebSocket. A WebTransport connection carries no password, so `tuios-web` refuses it and the browser falls back to WebSocket.
 
@@ -567,7 +564,7 @@ v0.8.1 adds passwords to `tuios-web`. Some commands that worked in v0.8.0 are re
 - A bind to an address other than `localhost` needs a password. `--auto-tls` or `--cert` alone is not enough. Add `--random-password` or `--password-file`. On a network you trust, add `--no-auth`.
 - An empty `--host` listens on `localhost`, but the same rule applies to it.
 - A reverse proxy on this machine sends its own host name. Add that name with `--allow-host`, and add a password or `--no-auth`.
-- On `localhost` with no password, `tuios-web` still starts. It prints one line to say that other users on this machine can connect.
+- As of v0.14.0, `localhost` also requires a password by default. See [Quick start](#quick-start).
 - The password file must belong to you, with mode 600 or 400.
 
 ## Related

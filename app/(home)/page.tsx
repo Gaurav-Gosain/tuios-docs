@@ -251,7 +251,7 @@ export default function HomePage() {
 
       <LiveTuios />
 
-      <NewOnMain release={latestTag ?? undefined} />
+      <NewOnMain />
 
       <section className="mx-auto w-full max-w-6xl px-4 pt-24 md:px-6 md:pt-32">
         <SectionHeading

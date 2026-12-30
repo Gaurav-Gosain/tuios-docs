@@ -8,11 +8,34 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import { Card, Cards } from 'fumadocs-ui/components/card';
 import { Since } from '@/components/mdx/since';
 
-TUIOS keeps an agent state for every pane. When a pane runs a coding agent such as Claude Code, Codex or Gemini CLI, the state says whether it is working, waiting for you, or done. The state is drawn on the pane's title bar and in the rail, it can raise an alert, and scripts can read it and wait on it. Everything an agent waits on you for collects in the [Inbox](/docs/agent-inbox).
+An agent is a program that works on a task for you.
+The pane title and the rail show when it works, waits for you or finishes.
+Open the [Inbox](/docs/agent-inbox) to see questions and approvals across sessions.
 
 To keep only the multiplexer, turn every agent feature off with `[agents] enabled = false`. See [Turn Off Agent Features](/docs/agents-off).
 
 **Try it live:** the [Agents track](/learn?t=agents) runs a pretend agent in your browser so you can watch its state change.
+
+## Follow your agents
+
+Press `Ctrl+B i` to open Agents. Select a conversation to read and answer messages, even on a linked machine.
+The conversation can show charts, Mermaid diagrams and TML blocks.
+Open the [crew map](/docs/crew-map) with uppercase `O` to see which agent started each worker.
+
+To request labels such as `[[Done]]`, set `reply_markers = true` under `[agents]`.
+This applies to Claude Code when you start it with `tuios start-agent` in a terminal.
+
+### Send a task from a terminal
+
+Replace `PANE` with the agent's pane name. Replace `TEXT` with a quoted task.
+
+1. Run `tuios tell-agent PANE TEXT`. Copy the task ID.
+2. Replace `ID` with that ID in `tuios read-agent -w PANE --answer-to ID --wait`.
+3. Run the command to wait for the matching answer. Add `--earlier` to include earlier messages from the turn.
+
+On a supported terminal, run `tuios tell-agent --now PANE TEXT` to correct a running turn.
+Run `tuios stop-turn -w PANE` to stop the turn and keep the conversation.
+Run `tuios resume-agent --all` to resume agents with a Resume item in the Inbox.
 
 ## States
 
@@ -339,7 +362,7 @@ The `agent-transcript` verb returns the conversation of the agent in a pane as d
 - The daemon reads only a regular `*.jsonl` file under `~/.claude/projects`.
 - Text is cleaned of escape sequences and likely secrets. A reply holds at most 1000 entries.
 
-The opt-in `transcript` event says that the conversation grew. See [Control Protocol](/docs/control-protocol/verbs-agents-and-messages#agent-transcript).
+The opt-in `transcript` event says that the conversation grew. See [Control Protocol](/docs/control-protocol/verbs-agents-and-messages-part-2#agent-transcript).
 
 ## How a reply is typed [#how-a-reply-is-typed]
 
@@ -392,6 +415,10 @@ tuios explain-agent-screen -w build --harness codex --lines 20
 This prints the pane's screen tail exactly as the rules read it, then each rule, which one fired, and for each rule that did not, which string was the reason. Use it when writing a rule.
 
 ## Alerts
+
+By default, you get completion alerts for turns you request directly.
+A worker asks its lead first. If the lead does not answer within five minutes, the question comes to you.
+Your explicit settings still apply.
 
 A state change can raise a desktop notification, a sound or terminal bell, a dock message you can click to go to the pane, and a shell command. The `[notifications.agent]` table controls all of it:
 

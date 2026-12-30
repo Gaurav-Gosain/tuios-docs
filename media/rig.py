@@ -20,6 +20,9 @@ A scene is a folder under media/scenes/ with:
   config.toml  optional. Appended to media/base.toml.
   fixtures/    optional. Copied to the work folder, ~/project.
 
+  "first_run": true lets tuios create its initial config before the rig
+  loads the capture settings. This keeps the three welcome choices visible.
+
   scene.json may also say "short_home": true, to keep paths of yours off
   the screen. See below.
 
@@ -300,8 +303,11 @@ def main():
         config.setdefault("appearance", {})["theme"] = theme
     config = "# Written by rig.py from media/base.toml and the scene.\n" + to_toml(config)
     os.makedirs(os.path.join(dirs["XDG_CONFIG_HOME"], "tuios"))
-    with open(os.path.join(dirs["XDG_CONFIG_HOME"], "tuios", "config.toml"), "w") as f:
-        f.write(config)
+    config_path = os.path.join(dirs["XDG_CONFIG_HOME"], "tuios", "config.toml")
+    first_run = scene.get("first_run", False)
+    if not first_run:
+        with open(config_path, "w") as f:
+            f.write(config)
 
     work = os.path.join(dirs["HOME"], "project")
     fixtures = os.path.join(scene_dir, "fixtures")
@@ -457,6 +463,15 @@ def main():
     status = 0
     try:
         pump(scene.get("boot", 3.0))
+        if first_run:
+            # A pre-existing config skips the first-run question. Once the
+            # client has started, let its config watcher load the scene.
+            if not os.path.isfile(config_path):
+                raise SystemExit("rig: tuios did not create its first config. Increase boot in scene.json.")
+            with open(config_path + ".capture", "w") as f:
+                f.write(config)
+            os.replace(config_path + ".capture", config_path)
+            pump(now() + 1)
         if os.path.exists(os.path.join(scene_dir, "setup.tape")):
             run_tape("setup.tape", 120)
             pump(now() + scene.get("settle", 0.8))

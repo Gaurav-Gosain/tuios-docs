@@ -1,18 +1,12 @@
 import {
-  AppWindow,
   ArrowRight,
   Blocks,
   Cable,
+  FolderOpen,
   Highlighter,
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-
-/**
- * The home page section for work that is on tuios main and in no release
- * yet. Each row shows a real frame from the pull request that added it.
- * Remove a row's badge, or the whole section, once a release ships it.
- */
 
 type Frame = {
   /** File name in public/home, without "-half" or ".webp". */
@@ -47,9 +41,8 @@ const rows: Row[] = [
     },
     body: (
       <>
-        The rail groups your panes by repository. Each project lists its panes,
-        and an agent that waits shows its state on the row. After an update,
-        tuios shows the release notes once.
+        The rail groups panes by repository. Open a project to see its panes and
+        find agents that need an answer.
       </>
     ),
   },
@@ -67,15 +60,15 @@ const rows: Row[] = [
     },
     body: (
       <>
-        Each command line shows when it started, how long it ran and its exit
-        code, at the right edge of the pane. An agent turn shows when it started
-        and when it finished. Press <code>Ctrl+B t m</code> to show them.
+        Press <code>Ctrl+B t m</code> to see when each command ran, how long it
+        took and its exit code. Time marks also show when each agent turn
+        started and ended.
       </>
     ),
   },
   {
-    title: "tuios on your phone",
-    badge: "Not released yet",
+    title: "Phone app alpha",
+    badge: "New in v0.14.0",
     href: "/docs/phones",
     more: "Phones",
     frame: {
@@ -87,37 +80,25 @@ const rows: Row[] = [
     },
     body: (
       <>
-        Pair an Android phone with <code>tuios pair</code>. Allow or deny an
-        approval from the Inbox or from a notification. Read an agent&apos;s
-        thread, and type into a pane with the key bar. On a tablet, the panes
-        show as tiles.
+        Use a test machine. Run <code>tuios pair</code> and choose{" "}
+        <strong>Only look</strong> to check agent activity and view a terminal.
+        The alpha can lose drafts or send an incomplete command.
       </>
     ),
   },
 ];
 
-export function NewOnMain({ release }: { release?: string }) {
+export function NewOnMain() {
   return (
     <section
       id="new-on-main"
       className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-24 md:px-6 md:pt-32"
     >
       <div className="mx-auto max-w-2xl text-center">
-        <p className="font-mono text-fd-primary text-sm">New on main</p>
-        <h2 className="mt-3 font-bold text-2xl text-fd-foreground md:text-3xl">
-          {release ? `What comes after ${release}` : "What comes next"}
+        <h2 className="font-bold text-2xl text-fd-foreground md:text-3xl">
+          What’s new in v0.14.0
         </h2>
-        <p className="mt-4 text-fd-muted-foreground leading-relaxed">
-          These parts are on the main branch now. The next release has them. To
-          try them today,{" "}
-          <Link
-            href="/docs/getting-started#build-from-source"
-            className="text-fd-foreground underline decoration-fd-primary/50 underline-offset-4 hover:decoration-fd-primary"
-          >
-            build tuios from source
-          </Link>
-          .
-        </p>
+        <MoreLink href="/releases/v0-14-0">Read the release notes</MoreLink>
       </div>
 
       <div className="mt-14 flex flex-col gap-16 md:gap-24">
@@ -144,15 +125,14 @@ export function NewOnMain({ release }: { release?: string }) {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Card
-            icon={<AppWindow />}
-            title="guios, the Mac app"
-            badge="Not released yet"
-            href="/docs/guios"
-            more="guios"
+            icon={<FolderOpen />}
+            title="Files and review"
+            badge="New in v0.14.0"
+            href="/docs/files-view"
+            more="Browse files"
           >
-            guios is a desktop app for macOS. It attaches to the same daemon and
-            sessions as the terminal client. It shows your agents, their changes
-            and their thread, and it sends native notifications from the Inbox.
+            Press <code>Ctrl+B f</code> to open the folder of the current pane.
+            Select a changed file and press <code>v</code> to review the edits.
           </Card>
           <Card
             icon={<Blocks />}
@@ -161,10 +141,8 @@ export function NewOnMain({ release }: { release?: string }) {
             href="/docs/rex"
             more="tuios in Rex"
           >
-            Rex can show tuios, and tuios can show Rex. The tuios actions are in
-            the Rex command palette, and Rex blocks show in the tuios rail. In
-            backend mode, each Rex split is a tuios pane, and the pane keeps
-            running when Rex stops.
+            Find tuios actions in the Rex command palette. With the bridge on,
+            Rex and tuios keep focus and workspaces in sync.
           </Card>
           <Card
             icon={<Highlighter />}
@@ -173,10 +151,8 @@ export function NewOnMain({ release }: { release?: string }) {
             href="/docs/libraries/glint#try-it"
             more="Try glint in your browser"
           >
-            The diff view, the review view, quick look and code blocks now use
-            glint. It colours one line at a time from a small state, so an edit
-            colours only the lines that changed. The tuios binary is about 584
-            KiB smaller.
+            The review, diff view, quick look and code blocks use glint. It
+            highlights code one line at a time and recognizes embedded scripts.
           </Card>
           <Card
             icon={<Cable />}
@@ -185,11 +161,9 @@ export function NewOnMain({ release }: { release?: string }) {
             href="/docs/trp"
             more="tuios://"
           >
-            <code>tuios connect</code> attaches to the daemon of another machine
-            over QUIC, or over TLS on TCP when UDP is blocked. After a lost
-            connection, the client connects again and the session continues. An
-            agent token gives a program access to one session for a limited
-            time, with only the grants that you name.
+            <code>tuios connect</code> opens a remote session over QUIC. If UDP
+            fails, tuios uses TLS over TCP. The client can reconnect after a
+            network interruption.
           </Card>
         </div>
       </div>
