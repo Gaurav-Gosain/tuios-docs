@@ -1,0 +1,95 @@
+---
+title: Buttons and inputs
+description: Badges, buttons, choices, progress and the one-line input of tuios.dev/ui, live in the page.
+icon: MousePointerClick
+---
+
+The small parts draw at a cell position and return their width, so you can place the next part after them. They take a tone or a state, never a colour.
+
+## Small parts
+
+<UiLive page="parts" title="The tuios/ui gallery, on the parts page" keys="Press the left and right arrows to move the focus between the buttons. Press space to flip the reduce motion switch." />
+
+```go
+func (m *model) drawParts(f *ui.Frame) {
+	x := 2
+	x += kit.Badge(f, x, 1, "working", ui.Info) + 1
+	kit.Badge(f, x, 1, "needs you", ui.Warning)
+
+	x = 2
+	x += kit.Button(f, x, 3, "Cancel", kit.Secondary, 0) + 1
+	kit.Button(f, x, 3, "Start agent", kit.Primary, token.Focused)
+
+	kit.Checkbox(f, 2, 5, "Start in a new worktree", true, 0)
+	kit.Switch(f, 2, 6, "Reduce motion", m.reduce, 0)
+
+	kit.Progress(f, 2, 8, 30, 0.62, ui.Accent)
+	kit.Spinner(f, 2, 9, m.start, ui.Info)
+	chart.Sparkline(f, 4, 9, 28, m.cpu, ui.Info)
+	kit.Hints(f, cell.Rect{X: 2, Y: 11, W: 40, H: 1}, []kit.Hint{
+		{Key: "space", Label: "switch", Priority: 2},
+		{Key: "q", Label: "quit", Priority: 1},
+	}, 2)
+}
+```
+
+| Function | What it draws |
+| --- | --- |
+| `kit.Badge(f, x, y, label, tone)` | A tinted label. Returns its width. |
+| `kit.Dot(f, x, y, tone)` | A status mark |
+| `kit.Kbd(f, x, y, key)` | A key cap |
+| `kit.Hints(f, r, hints, gap)` | A row of keys and labels. It drops the hints with the lowest `Priority` first when the row is too narrow. |
+| `kit.Button(f, x, y, label, kind, state)` | A button. The kinds are `Primary`, `Secondary`, `Ghost` and `Danger`. |
+| `kit.ButtonKey(f, x, y, key, label, kind, state)` | A button with a key cap |
+| `kit.Checkbox`, `kit.Switch` | A choice with a label. Returns its width. |
+| `kit.Progress(f, x, y, w, frac, tone)` | A progress bar |
+| `kit.Indeterminate(f, x, y, w, start, tone)` | A bar for work with no known end |
+| `kit.Spinner(f, x, y, start, tone)` | A spinner. It asks the frame clock for its next frame. |
+| `kit.Card(f, r, ground)` | A raised or sunken surface. Call `f.Restore` with the value it returns. |
+| `kit.Empty{...}.Draw(f, r)` | An empty state: an icon, a title, a line of help and a key |
+
+The states are `token.Hover`, `token.Pressed`, `token.Focused`, `token.Selected` and `token.Disabled`. Combine them with `|`.
+
+## Input
+
+<UiLive page="input" title="The tuios/ui gallery, on the input page" keys="Type a name. Press enter to save it, and up and down to walk the history." />
+
+```go
+func (m *model) initInput() {
+	m.name = kit.Input{
+		ID:          hit.Key("name"),
+		Icon:        '›',
+		Placeholder: "Name the session",
+		History:     &behavior.History{},
+		Validate: func(v string) string {
+			if len(v) < 3 {
+				return "Use 3 characters or more."
+			}
+			return ""
+		},
+	}
+}
+
+func (m *model) updateInput(ev ui.Event) {
+	if a := m.name.Update(ev); a.Kind == ui.Activate && !m.name.Invalid() {
+		save(m.name.Value())
+	}
+}
+
+func (m *model) drawInput(f *ui.Frame) {
+	r := cell.Rect{X: 2, Y: 1, W: 40, H: m.name.Height()}
+	m.name.Draw(f, r, token.Focused)
+}
+```
+
+`kit.Input` is a one-line text field. It edits with readline keys, word moves, selection, and undo and redo. Keep the `Input` in your model and give it every event.
+
+| Field or method | What it does |
+| --- | --- |
+| `Icon`, `Placeholder` | The mark before the text, and the text of an empty field |
+| `Mask` | Shows this rune for each character, for a secret |
+| `Validate` | Returns a message when the value is not valid, or "" |
+| `History` | Up and down walk the values sent before |
+| `Update(ev)` | Returns `Activate` on enter |
+| `Value()`, `Invalid()`, `Message()` | The text, and the result of `Validate` |
+| `Draw(f, r, state)` | Draws the field. `Height()` gives the rows it needs, with the message. |

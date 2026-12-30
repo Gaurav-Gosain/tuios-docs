@@ -39,7 +39,7 @@ func drawLoom(g *gen) error {
 		return err
 	}
 	for _, w := range []int{80, 40} {
-		if err := g.tmlSource(fmt.Sprintf("loom/wrap-%d", w), buttons, w, 0, pic{look: card}, opts{}); err != nil {
+		if err := g.tmlSource(fmt.Sprintf("loom/wrap-%d", w), buttons, w, 0, pic{look: card, keepWidth: true}, opts{}); err != nil {
 			return err
 		}
 	}
@@ -50,7 +50,7 @@ func drawLoom(g *gen) error {
 		return err
 	}
 	for _, w := range []int{130, 90, 50} {
-		if err := g.tmlSource(fmt.Sprintf("loom/band-%d", w), band, w, 0, pic{look: card}, opts{}); err != nil {
+		if err := g.tmlSource(fmt.Sprintf("loom/band-%d", w), band, w, 0, pic{look: card, keepWidth: true}, opts{}); err != nil {
 			return err
 		}
 	}

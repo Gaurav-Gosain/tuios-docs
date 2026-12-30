@@ -7,7 +7,7 @@ RenameWindow "shell"
 Action split_vertical
 Sleep 400ms
 RenameWindow "api"
-Run "answer=$(tuios tml show deploy.tml --wait --name deploy --width 60 --height 7)"
+Run "answer=$(tuios tml show deploy.tml --wait)"
 Sleep 2500ms
 Focus "from api · deploy"
 Sleep 600ms

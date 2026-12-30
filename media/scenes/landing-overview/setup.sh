@@ -9,7 +9,7 @@ func health(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// envOr returns the variable name, or def when it is empty.
+// envOr returns the value, or def when it is empty.
 func envOr(name, def string) string {
 	if v := os.Getenv(name); v != "" {
 		return v

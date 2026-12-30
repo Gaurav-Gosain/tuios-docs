@@ -1,0 +1,72 @@
+---
+title: Layout
+description: Tabs, scroll areas, splits, status bars and the layout helpers of tuios.dev/ui, live in the page.
+icon: PanelsTopLeft
+---
+
+`tuios.dev/ui/layout` divides cell rects. The kit parts on this page divide the screen and keep state, such as a scroll position or a split ratio.
+
+## Tabs
+
+<UiLive page="tabs" title="The tuios/ui gallery, on the tabs page" keys="Press left and right to move between tabs, or click a tab." />
+
+```go
+func (m *model) drawLayout(f *ui.Frame, r cell.Rect) {
+	m.tabs.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: 1})
+	body := cell.Rect{X: r.X, Y: r.Y + 2, W: r.W, H: r.H - 3}
+	left, right := m.split.Layout(f, body)
+	_, _ = left, right // draw each pane here
+	m.status.Draw(f, cell.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1})
+}
+
+func (m *model) initLayout() {
+	m.tabs = kit.Tabs{ID: hit.Key("tabs"), Focused: true, Items: []kit.Tab{
+		{Label: "Agents"},
+		{Label: "Inbox", Badge: "2", Tone: ui.Warning},
+		{Label: "Logs"},
+	}}
+	m.split = kit.Split{ID: hit.Key("split"), Ratio: 0.4, Reset: 0.4, Min: 12}
+	m.status = kit.StatusBar{
+		ID: hit.Key("status"),
+		Left: []kit.StatusItem{
+			{Text: "fix/focus-ring", Short: "focus-ring", Priority: 3},
+		},
+		Right: []kit.StatusItem{
+			{Text: "2 need you", Dot: true, Tone: ui.Warning, Priority: 2},
+		},
+	}
+}
+```
+
+The active tab is a tinted pill that slides to a new tab. A tab can carry a `Badge` with a `Tone`. Tabs that do not fit scroll behind arrows. `Update` returns `Change` with the index of the new tab.
+
+## Scroll area
+
+<UiLive page="scroll" title="The tuios/ui gallery, on the scroll page" keys="Scroll with the mouse wheel, or drag the bar. Press [ or ] to move the focus to the other area." />
+
+`kit.Scroll` shows a thin bar at its right edge when the content is longer than the view. Set its `Content` before each draw. `Draw(f, r, content)` calls `content` with the first row in view.
+
+## Split
+
+<UiLive page="split" title="The tuios/ui gallery, on the split page" keys="Drag a handle to resize the panes. Double click a handle to reset it." />
+
+`kit.Split` divides a rect into two panes with a one-cell handle. `Layout(f, r)` returns the two rects. Drag the handle, or focus it and press the arrows. `Ratio` is the share of the first pane, `Reset` is the ratio that a double click sets, and `Min` is the smallest pane.
+
+## Status bar
+
+<UiLive page="status bar" title="The tuios/ui gallery, on the status bar page" keys="Make the window narrower to see the items collapse." />
+
+`kit.StatusBar` has left, center and right groups. When the row is too narrow, an item first shows its `Short` text, then goes, lowest `Priority` first. An item with `Click` set returns `Activate` when clicked.
+
+## Layout helpers
+
+| Function | What it does |
+| --- | --- |
+| `layout.Row(r, gap, items, out)` | Divides a rect into columns |
+| `layout.Column(r, gap, items, out)` | Divides a rect into rows |
+| `layout.Grid(r, gap, minW, maxN, out)` | Makes as many columns as fit, each at least `minW` wide |
+| `layout.Pack(cols, gap, heights, out)` | Puts blocks of the given heights into the columns |
+| `layout.Inset(r, top, right, bottom, left)` | Shrinks a rect |
+| `layout.Fits(size, gap, items)` | Reports whether the items fit |
+
+A `layout.Item` has `Min`, `Max`, `Grow` and `Priority`. When the space is too small, the item with the lowest priority gets an empty rect first. The helpers write into `out`, so a warm draw does not allocate.

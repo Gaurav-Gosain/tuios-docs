@@ -1,0 +1,44 @@
+---
+title: Agent reporting
+description: tuios.dev/ui/agent tells an AI agent what is on screen and runs its steps as clicks and keys. Try it live in the page.
+icon: Bot
+---
+
+An agent can read a ui app and act in it. Each part reports what it is while it draws: its kind, its label, its value, its items and the actions it takes. The agent gets these parts as a tree, and sends steps such as "select Banana in fruit". The link turns each step into the clicks and keys that a person would use.
+
+<UiLive page="agent" title="The tuios/ui gallery, on the agent page" keys="Fill the order form, and see the tree that an agent reads change next to it." />
+
+```go
+func (m *model) serveAgents(post func(ui.Event)) error {
+	m.link = &agent.Link{Post: post}
+	_, err := agent.ListenEnv(m.link)
+	return err
+}
+```
+
+`agent.ListenEnv` serves agents on the Unix socket named in `TUIOS_UI_SOCKET`, when it is set. Call `link.Begin(f)` before each draw and `link.End(f)` after it. The `tea` host does this when you set `host.Link`. A frame reports only while an agent waits for one, so the link costs one atomic load per draw otherwise.
+
+## What an agent reads
+
+An `agent.Tree` holds the parts on screen and the screen as text. Each `agent.Part` has:
+
+| Field | What it holds |
+| --- | --- |
+| `Ref` | The name an agent uses for the part, such as `fruit`. Set `Name` on a kit part to choose it. |
+| `Kind` | `button`, `input`, `list`, `select`, `tabs` and the other kinds |
+| `Label`, `Value` | What the part shows |
+| `State` | Such as `focused`, `disabled` or `checked` |
+| `Actions` | The steps the part takes |
+| `Items`, `Total`, `Cursor` | The items of a list or select, and the selected one |
+
+`agent.Diff(a, b)` gives the changes between two trees, so an agent can see what its step did.
+
+## What an agent does
+
+An `agent.Step` is one action on one part: `press`, `select`, `type`, `fill` or `toggle`. Select takes an item label, or `#N` for the item at index N. `link.Act(ctx, steps)` runs the steps in order. Set `Allow` on the link to refuse a step.
+
+A node with `Privacy: ui.Secret` gives its kind and label only. The agent sees its value and its cells masked. `ui.Hidden` leaves the part out of the tree.
+
+## Your own parts
+
+A part of your own reports itself with `f.Report(&ui.Node{...})` while it draws, when `f.Reporting()` is true. `agent.Recorder` keeps the nodes of one draw, for a test.

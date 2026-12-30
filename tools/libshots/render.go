@@ -146,6 +146,90 @@ func (t theme) palette() *loom.Palette { return loom.NewPalette(loom.TrueColor, 
 type pic struct {
 	look  look
 	title string
+	// keepWidth keeps every column of the grid, for a picture whose width
+	// is what it shows, such as a document drawn at three widths.
+	keepWidth bool
+}
+
+// The ground left around the content of every picture, in cells. One row is
+// about as tall as two columns are wide, so the margin looks the same on all
+// four sides. shot adds its own inset of three quarters of a row.
+const (
+	padRows = 1
+	padCols = 2
+)
+
+// titleRoom is the columns a window needs beside its title: the controls at
+// the left, and the same room at the right so the title stays centred.
+const titleRoom = 20
+
+// widen adds columns of ground to both sides of a grid narrower than cols,
+// so a small picture still has room for the title of its window.
+func widen(g *shot.Grid, cols int) *shot.Grid {
+	if g.Cols >= cols {
+		return g
+	}
+	left := (cols - g.Cols) / 2
+	out := shot.NewGrid(cols, g.Rows, g.FG, g.BG)
+	for y := range g.Rows {
+		copy(out.Cells[y][left:], g.Cells[y])
+	}
+	for _, im := range g.Images {
+		im.Col += left
+		out.Images = append(out.Images, im)
+	}
+	return out
+}
+
+// even crops a grid to its content and puts the same margin of ground
+// around it, so no picture has text against its edge and no picture has
+// more room on one side than on another. With keepWidth only the rows are
+// cropped.
+func even(g *shot.Grid, keepWidth bool) *shot.Grid {
+	blank := func(c shot.Cell) bool {
+		return c.Cluster == "" && (c.BGDefault || c.BG == g.BG) &&
+			c.Underline == shot.UnderlineNone && !c.Strike
+	}
+	top, bottom, left, right := -1, -1, g.Cols, -1
+	for y, row := range g.Cells {
+		for x, c := range row {
+			if blank(c) {
+				continue
+			}
+			if top < 0 {
+				top = y
+			}
+			bottom = y
+			left = min(left, x)
+			right = max(right, x+max(int(c.Width), 1)-1)
+		}
+	}
+	for _, im := range g.Images {
+		if top < 0 {
+			top, bottom = im.Row, im.Row+im.Rows-1
+		}
+		top, bottom = min(top, im.Row), max(bottom, im.Row+im.Rows-1)
+		left, right = min(left, im.Col), max(right, im.Col+im.Cols-1)
+	}
+	if top < 0 {
+		return g
+	}
+	if keepWidth {
+		left, right = 0, g.Cols-1
+	}
+	right = min(right, g.Cols-1)
+	out := shot.NewGrid(right-left+1+2*padCols, bottom-top+1+2*padRows, g.FG, g.BG)
+	for y := top; y <= bottom; y++ {
+		for x := left; x <= right; x++ {
+			out.Cells[y-top+padRows][x-left+padCols] = g.Cells[y][x]
+		}
+	}
+	for _, im := range g.Images {
+		im.Col += padCols - left
+		im.Row += padRows - top
+		out.Images = append(out.Images, im)
+	}
+	return out
 }
 
 // write renders a grid in a theme and records its size under name. The
@@ -156,17 +240,18 @@ func (g *gen) write(name string, t theme, grid *shot.Grid, p pic) error {
 		return fmt.Errorf("%s: the font has no glyph for %q", name, string(miss))
 	}
 	f := &shot.Frame{
-		Font:        shot.Font{Data: g.regular},
-		BoldFont:    shot.Font{Data: g.bold},
-		Scale:       2,
-		Transparent: true,
+		Font:     shot.Font{Data: g.regular},
+		BoldFont: shot.Font{Data: g.bold},
+		Scale:    2,
 	}
-	switch p.look {
-	case card:
-		f.Mode = shot.FramePlain
-	case window:
-		dressWindow(f, t, p.title)
+	// Every picture wears the same window card, so the pictures on a page
+	// look like one set. A small one is titled with its own name.
+	title := p.title
+	if title == "" {
+		title = filepath.Base(name)
 	}
+	grid = widen(even(grid, p.keepWidth), len(title)+titleRoom)
+	dressWindow(f, t, title)
 	png, err := shot.Render(shot.FormatPNG, grid, f)
 	if err != nil {
 		return err
@@ -195,7 +280,7 @@ func (g *gen) write(name string, t theme, grid *shot.Grid, p pic) error {
 func dressWindow(f *shot.Frame, t theme, title string) {
 	f.Mode = shot.FrameWindow
 	f.Title = title
-	f.Padding = 28
+	f.Padding = 12
 	f.Radius = 10
 	f.Shadow = true
 	f.Transparent = false

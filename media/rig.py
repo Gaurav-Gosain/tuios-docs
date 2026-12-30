@@ -284,7 +284,8 @@ def main():
             # A window card is drawn by scripts/docs-media.sh from the ANSI
             # capture. "frame": "plain" is tuios's own card, for a scene whose
             # kitty images an ANSI capture cannot hold: the same corners,
-            # shadow and wash, with no title bar. "none" is the bare screen.
+            # shadow and wash, with no title bar. "none" is the bare screen, which
+            # scripts/docs-media.sh puts in the window card.
             "frame": "plain" if scene.get("frame") == "plain" else "none",
             "padding": 28, "radius": 10, "shadow": True, "background": "auto",
             "preview": False, "scale": 2,
@@ -352,13 +353,14 @@ def main():
     web_proc = browser = None
     if web:
         # tuios-web on a free loopback port, and the browser as its client.
-        # A loopback bind needs no password and no TLS.
+        # A loopback bind needs no TLS. The container has one user, so the
+        # take turns off the password.
         with net.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         web_log = open(os.path.join(build, "tuios-web.log"), "w")
         web_proc = subprocess.Popen(
-            [tuios_web, "--host", "127.0.0.1", "--port", str(port)],
+            [tuios_web, "--host", "127.0.0.1", "--port", str(port), "--no-auth"],
             env=env, cwd=work, stdin=subprocess.DEVNULL, stdout=web_log, stderr=subprocess.STDOUT,
         )
         deadline = time.monotonic() + 20

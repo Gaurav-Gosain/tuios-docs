@@ -188,6 +188,11 @@ shot_scene() { # NAME
         libshots frame -in "$build/$name$suffix/$shot.ans" -out "$build/$name$suffix/$shot.png" \
           -cols "$cols" -rows "$rows" -font "$DOCS_MEDIA_FONT" -bold "$DOCS_MEDIA_FONT_BOLD" \
           -fallback "$DOCS_MEDIA_FALLBACK" "${light[@]}"
+      elif [[ $(jq -r '.frame // ""' "$dir/scene.json") == none ]]; then
+        # A PNG capture, kept for its kitty pictures or colour emoji, goes
+        # into the same window card as an ANSI capture.
+        libshots dress -screen -in "$build/$name$suffix/$shot.png" -out "$build/$name$suffix/$shot.png" \
+          -font "$DOCS_MEDIA_FONT" -bold "$DOCS_MEDIA_FONT_BOLD" "${light[@]}"
       fi
       shot_files "$build/$name$suffix/$shot.png" "$root/public/shots/$shot$suffix" "${display[@]}"
       echo "shot: public/shots/$shot$suffix.webp"

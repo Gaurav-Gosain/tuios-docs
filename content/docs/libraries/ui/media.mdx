@@ -1,0 +1,46 @@
+---
+title: Media
+description: Pictures, code blocks, Markdown and QR codes in tuios.dev/ui, live in the page.
+icon: Image
+---
+
+The media parts show pictures and long text. A picture goes out as kitty graphics, sixel or an iTerm2 image when the terminal shows pixels. In any other terminal the part draws it with block glyphs, so it looks the same everywhere.
+
+<UiLive page="media" title="The tuios/ui gallery, on the media page" keys="Press ] and [ to move the focus. Press f to change the fit of the picture, space to pause the animation, and c to copy the code." />
+
+```go
+func (m *model) initMedia(photo []byte) {
+	m.photo = &kit.Image{ID: hit.Key("photo"), Data: photo,
+		Alt: "Sand dunes at dusk", Caption: "Dunes at dusk"}
+	m.code = &kit.Code{ID: hit.Key("code"), Source: src, File: "wake.go", LineNumbers: true}
+}
+
+func (m *model) updateMedia(msg tea.Msg) {
+	if s, ok := msg.(tea.ImageSupportMsg); ok {
+		m.host.ImageSupport(s) // pictures go out as pixels where they can
+	}
+}
+
+func (m *model) drawMedia(f *ui.Frame, r cell.Rect) {
+	m.photo.Draw(f, cell.Rect{X: r.X, Y: r.Y, W: r.W, H: 11})
+	h := min(m.code.Height(r.W), r.H-12)
+	m.code.Draw(f, cell.Rect{X: r.X, Y: r.Y + 12, W: r.W, H: h})
+}
+```
+
+Ask for the `tea.ImageSupportMsg` with `tea.RequestImageSupport`. Until it comes, and on a terminal with no pixels, the parts draw block glyphs.
+
+| Part | What it does |
+| --- | --- |
+| `kit.Image` | A PNG, JPEG, GIF or WebP picture from `Data`, `Path` or a decoded `Picture`. `Fit` is contain or cover. An animation plays while it is on screen. `Alt` shows when the picture cannot. |
+| `kit.Code` | Source code with highlighting, line numbers, a copy button and soft wrap. `Update` returns `Copy` with the source. |
+| `kit.Markdown` | Headings, lists, quotes, alerts, code blocks, tables, pictures and links. It scrolls. Tab moves between links, and `Update` returns `Activate` with the URL. |
+| `kit.QR` | Text as a QR code in black on white, with its quiet zone, so a phone can read it |
+
+A picture is read and decoded only when it is first on screen. Its pixels go when it leaves the screen.
+
+## Markdown
+
+<UiLive page="markdown" title="The tuios/ui gallery, on the markdown page" keys="Press tab to move between the links, and the arrows to scroll." />
+
+`kit.Markdown` reads its `Source` with `tuios.dev/ui/markdown`. Set `Dir` for relative picture paths, or `Image` to give the picture for a URL yourself.
