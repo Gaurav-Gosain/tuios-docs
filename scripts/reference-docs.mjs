@@ -194,7 +194,7 @@ export const pages = [
           start: "the-agents-view",
           slug: "agents-view",
           title: "The agents view",
-          lead: '<Shot\n  name="agents-view-keys"\n  light\n  framed\n  width={2144}\n  height={1646}\n  alt="The help over the agents view, at its Agents section. It lists the keys that open the agents view, jump to the oldest item that needs you, review a pane\'s changes, and act on an agent row of the rail."\n/>',
+          lead: '<Shot\n  name="agents-view-keys"\n  light\n  framed\n  width={1974}\n  height={1424}\n  alt="The Agents tab in Help lists shortcuts for opening Agents, reading messages and reviewing changes."\n/>',
         },
         {
           start: "other-keyboard-layouts",
@@ -368,7 +368,15 @@ function rewriteUrl(url, source, ref, ctx) {
 // Reads a doc: drops the title, a table of contents and the do-not-edit note,
 // and gives each heading the anchor GitHub gives it (node.data.id).
 async function parse(page, src) {
-  const md = await readFile(path.join(src, page.source), "utf8");
+  let md = await readFile(path.join(src, page.source), "utf8");
+  // The pinned CLI guide predates the phone alpha. Link to the setup from
+  // MOBILE.md until the upstream introduction to "tuios pair" changes.
+  if (page.source === "docs/CLI_REFERENCE.md") {
+    md = md.replace(
+      /The tuios phone app is not released yet\.[^`]*`tuios pair` pairs a phone with that app\.\n\nTo use tuios on a phone today:[\s\S]*?(?=```\ntuios pair )/,
+      "Use the [phone app alpha](/docs/phones) on a test machine. Choose **Only look** when you pair a new phone.\n\n",
+    );
+  }
   const tree = unified().use(remarkParse).use(remarkGfm).parse(md);
   const kept = [];
   let skip = 0;

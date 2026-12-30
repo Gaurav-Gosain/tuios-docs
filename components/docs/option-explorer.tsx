@@ -262,7 +262,7 @@ export function OptionExplorer() {
                       <p className="mt-1 text-fd-foreground text-sm">
                         {o.description}
                       </p>
-                      <p className="mt-1 font-mono text-fd-muted-foreground text-xs">
+                      <p className="mt-1 font-mono text-fd-muted-foreground text-xs [overflow-wrap:anywhere]">
                         default {shownDefault(o)}
                         {values(o) ? <> · {values(o)}</> : null}
                       </p>

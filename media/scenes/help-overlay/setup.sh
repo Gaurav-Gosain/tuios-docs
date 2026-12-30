@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-source "$MEDIA/lib/project.sh"
+source "$MEDIA/lib/notes.sh"

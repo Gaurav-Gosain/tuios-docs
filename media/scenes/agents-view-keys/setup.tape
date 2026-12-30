@@ -1,8 +1,7 @@
-# Five agents in other states. api is a Claude Code conversation the
-# agents view reads from its transcript. Not part of the shot.
+# Four simulated agents with different states.
 WaitFor panes 1 10s
 RenameWindow "api"
-Run "claude-demo"
+Run "agent-demo working 'Build the API'"
 Sleep 600ms
 Action split_vertical
 Sleep 400ms

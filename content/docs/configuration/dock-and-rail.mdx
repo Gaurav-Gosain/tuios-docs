@@ -6,9 +6,9 @@ icon: Settings
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at 1c503e9a1dce92df0286d5da5d534f9c472045fb. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
+This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
 
 ## The dock's components [#the-docks-components]
 
@@ -24,9 +24,7 @@ component:
 
 ```toml
 [dock]
-left   = ["mode", "workspaces", "trail", "tape"]
-center = ["windows"]
-right  = ["transfers", "notifications", "copy-help", "cpu", "ram", "clock", "session-controls"]
+center = ["windows", "custom/branch"]
 
 [dock.clock]
 format = "15:04"
@@ -37,7 +35,7 @@ refresh  = "event:after-focus-change"
 on-click = "tuios new-window log -- git log --oneline -20"
 ```
 
-The lists above are the default: omit the whole table and the bar is unchanged.
+This example adds `custom/branch` to the default lists. Install the [branch script](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/examples/dock/git-branch.sh) at the path in `command`.
 
 The clock draws hours and minutes (`15:04`) unless [`dock.clock.format`](/docs/option-reference#dock.clock.format) or
 [`appearance.clock_format`](/docs/option-reference#appearance.clock_format) sets another Go time layout. To show seconds, set
@@ -55,6 +53,8 @@ exists. One copy is a bar and a percent, `[####--] 61%`. More copies are a
 count and a percent, `3 copies 42%`. `waiting` means a link is down, and
 `1 failed` stays until you open the Copies panel. A click opens the panel. Add
 `transfers` to your own `right` list to see it there.
+`help` shows `?`, which is in no default list. A click turns hover help on or
+off, and it is lit while hover help is on.
 `session` shows the session name, workspace and pane, `main 2:1`, and is in no
 default list. `[dock.session]` takes `format` (`{session}`, `{workspace}`,
 `{pane}`) and the cell style keys `fg`, `bg`, `bold`, `cap_left` and
@@ -380,7 +380,7 @@ and `underline` and `pill` mark only its name: the prefix (`session/`,
 `harness/`) and the tokens after the name keep their own styles.
 
 A row that waits for a person keeps its attention mark in the gutter. The
-marker glyph is the `marker` role of the glyph set (see [GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/GLYPHS.md)).
+marker glyph is the `marker` role of the glyph set (see [GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/GLYPHS.md)).
 The option is on the settings page, in the Sidebar section.
 
 The focused pane's row in the terminals section carries the mark. Sometimes
@@ -739,7 +739,7 @@ header_style = "icon"
 
 The icons are glyph roles: `section_sessions`, `section_terminals`,
 `section_agents`, `section_files` and `section_git` (see
-[GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/GLYPHS.md)). With Nerd Fonts on, the default icons are Nerd Font
+[GLYPHS.md](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/GLYPHS.md)). With Nerd Fonts on, the default icons are Nerd Font
 icons. The `unicode` glyph set has its own. With no icon, the header is plain.
 `header_case` still sets the case of the label. On a narrow rail, a pill or
 an icon can leave no room for a header's `+`.
@@ -829,6 +829,57 @@ place the section. `[appearance.sidebar.custom]` is read from the file only:
 the command runs outside every pane on every refresh, as dock commands and
 hooks do, and in the default open mode any pane can call `set-option`, so
 the command stays out of its reach, as `daemon.respond_from_shell` does.
+
+### Rows from JSON [#rows-from-json]
+
+Set `source` to read the output as rows with a glyph, a colour and an
+action, rather than as lines of text:
+
+```toml
+[appearance.sidebar.custom]
+title    = "Builds"
+command  = "ci-status --json"
+source   = "json"     # text (the default), json or stream
+refresh  = "30s"
+max_rows = 20         # 1 to 200; 0 uses 50
+```
+
+With `source = "json"` each run prints one row set: a JSON list of rows, or
+an object with a `rows` list. With `source = "stream"` the command stays
+running and prints one row set on each line; the section shows the last set
+it printed, so it updates live. A stream ignores `refresh`, and
+`tuios refresh-dock rail/custom` starts a stopped stream again.
+
+```json
+{"rows": [
+  {"glyph": "●", "title": "build", "detail": "passed", "color": "success",
+   "action": {"url": "https://ci.example.com/runs/41"}},
+  {"glyph": "●", "title": "agent", "detail": "waiting", "color": "warning",
+   "action": {"focus": "PANE-ID"}},
+  {"title": "restart the dev server", "action": {"run": "make restart"}}
+]}
+```
+
+| Field    | Meaning                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`  | The text of the row.                                                                                                                                                                                                                                                                 |
+| `detail` | Secondary text after the title. A row with no room for it drops it and keeps the title.                                                                                                                                                                                              |
+| `glyph`  | A mark of one or two cells before the title.                                                                                                                                                                                                                                         |
+| `color`  | A theme role: `accent`, `info`, `success`, `warning`, `error`, `muted` or `dim`. It colours the glyph, or the title of a row with no glyph.                                                                                                                                          |
+| `action` | What a click or <kbd>Enter</kbd> on the row does: `{"focus": PANE}` focuses a pane, `{"run": COMMAND}` runs a command with `sh -c` in the environment of the section's command, `{"url": URL}` opens an address through `appearance.link_opener`. A row with no action does nothing. |
+
+Every field is plain text: tuios strips escape sequences and control
+characters from it. The limits are the dock's: a run has three seconds and
+64 KiB of output, a stream line 64 KiB, and a row set `max_rows` rows. A
+stream redraws the section at most four times a second; a set that arrives
+sooner waits, and a newer one replaces it. A run that fails, or output that
+is not a row set, draws one error row in place of the rows, and the next good
+run clears it. A stream that writes nothing costs nothing: tuios waits on its
+output and keeps no timer.
+
+The Sidebar tab of the settings page has a row for each key of
+`[appearance.sidebar.custom]`, the source and the row cap included, and
+writes the change to the file.
 
 ## The rail's pane section [#the-rails-pane-section]
 

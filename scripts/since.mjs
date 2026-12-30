@@ -16,10 +16,10 @@
  *   cobra's __complete, so hidden commands stay out. A command is in a tag
  *   when the file that declares it on --ref has its `Use:` there, or, for a
  *   name only one command uses, any file in cmd/tuios does.
- * - actions: the keys of ActionDescriptions and of the default bindings in
+ * - actions: the action registry and the default bindings in
  *   internal/config. An action is in a tag when internal/config names it as
- *   a map key there.
- * - verbs: the verbs of internal/session/conn_scope.go. A verb is in a tag
+ *   a map key or action there.
+ * - verbs: the registry in internal/session. A verb is in a tag
  *   when internal/session has its name as a string there.
  * - features: lib/since/features.json, a probe string per feature for the
  *   things no key names, such as the seen state of mail.
@@ -190,8 +190,31 @@ function configPaths(structs) {
 
 // ---- keybinding actions ----------------------------------------------------
 
-function actionsOn(files) {
+// Newer revisions store actions in JSON and default bindings in tabular strings.
+// Read both on the selected revision and on tags, including numbered families.
+function tableActions(rev, files) {
   const found = new Set();
+  const path = "internal/config/actions_data.json";
+  if (git("ls-tree", "--name-only", rev, "--", path).trim()) {
+    for (const { n, c } of JSON.parse(git("show", `${rev}:${path}`))) {
+      if (!c) found.add(n);
+      else for (let i = 1; i <= c; i++) found.add(n + i);
+    }
+  }
+  const config = files.find((file) => file.name === "userconfig.go");
+  for (const [, table] of config?.text.matchAll(
+    /parseKeybindTable\("(.+)"\)/g,
+  ) ?? []) {
+    for (const row of table.split("\\n")) {
+      const name = row.split("\\t")[0];
+      if (/^[a-z][a-z0-9_]+$/.test(name)) found.add(name);
+    }
+  }
+  return found;
+}
+
+function actionsOn(rev, files) {
+  const found = tableActions(rev, files);
   for (const { text } of files) {
     for (const m of text.matchAll(
       /^\s*"([a-z][a-z0-9_]+)":\s*(?:"|\{|\[\])/gm,
@@ -208,7 +231,7 @@ function actionsOn(files) {
 
 /** The actions on --ref: ActionDescriptions, actionTable and the default bindings. */
 function refActions(files) {
-  const found = new Set();
+  const found = tableActions(ref, files);
   for (const { name, text } of files) {
     if (name === "registry.go") {
       const start = text.indexOf("var ActionDescriptions = map[string]string{");
@@ -293,7 +316,7 @@ function commandTree(bin) {
 // table of every verb and its scope. Since then each registry entry names its
 // own scope: `"verb": {`, then `scope:` after any comment lines and other
 // fields (since 5f4598072 a stream verb names `stream:` first), in any file
-// of internal/session. Both shapes are read, so an older ref still works.
+// of internal/session. Newer revisions use {name: "verb", scope: ...}.
 function refVerbs() {
   const verbs = new Set();
   const table = git("show", `${ref}:internal/session/conn_scope.go`);
@@ -314,6 +337,18 @@ function refVerbs() {
     /^\s*"([a-z][a-z0-9-]+)": \{\n(?:\s*(?:\/\/[^\n]*|[a-z]\w*:[^\n]*)\n){0,8}\s*scope:/gm,
   ))
     verbs.add(m[1]);
+  const rows = git(
+    "grep",
+    "-h",
+    "-E",
+    '[{]name: "[a-z0-9-]+", scope:',
+    ref,
+    "--",
+    "internal/session",
+    ":!*_test.go",
+  );
+  for (const [, name] of rows.matchAll(/\{name: "([a-z0-9-]+)", scope:/g))
+    verbs.add(name);
   return [...verbs];
 }
 
@@ -402,7 +437,7 @@ for (const tag of tags) {
       pending.config.delete(p);
     }
   }
-  const actions = actionsOn(cfg);
+  const actions = actionsOn(tag, cfg);
   for (const a of [...pending.actions]) {
     if (actions.has(a)) {
       result.actions[a] = version;

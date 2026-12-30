@@ -1,6 +1,6 @@
 ---
 title: Inbox and Review
-description: One list of everything your agents are waiting on, a view of every agent with its conversation and the forms it showed you, answers from wherever you are, safer approvals, replies queued for a busy agent, and a review of what an agent changed.
+description: Answer questions, follow agents across machines and review changes by author.
 icon: Inbox
 ---
 
@@ -8,7 +8,9 @@ import { Callout } from 'fumadocs-ui/components/callout';
 import { Card, Cards } from 'fumadocs-ui/components/card';
 import { Since } from '@/components/mdx/since';
 
-The Inbox is one list of everything waiting for you, in every session and on every linked machine: approvals and questions an agent is blocked on, questions an agent put to you, mail, agents that errored, conversations to resume after a restart, and finished turns you have not looked at. From it you answer prompts, reply to agents and review what they changed.
+Press `Ctrl+B i` to open Agents. The **Needs you** group is your Inbox.
+It collects questions, approvals and messages across sessions and linked machines.
+Select an item to answer it or [review the changes](#reviewing-an-agents-changes).
 
 The daemon keeps the Inbox, so every attached client sees the same list, and `tuios list-attention` prints it from a shell. The daemon can also send an item to your phone when nobody is at a client. See [Push Notifications](/docs/push-notifications).
 
@@ -34,7 +36,12 @@ A person who never runs an agent is not shown any of this. Until an agent has be
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>O</kbd> | Go to the newest finished turn you have not seen. <kbd>O</kbd> again goes to the next older one |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>M</kbd> | Open the agents view on the mail for you. <kbd>m</kbd> there opens the whole mailbox |
 
-The palette has them too: type `agent`.
+Press `Ctrl+P` and type `agent` to find these actions. Use the arrow keys to move through the Inbox. The default Inbox shortcuts no longer include `Ctrl+P` or `Ctrl+N`.
+
+Press uppercase `O` in Agents to open the [crew map](/docs/crew-map).
+Select an agent on a linked machine to read and answer messages without switching sessions.
+After you answer, tuios selects the next question from that agent.
+The Inbox also shows when usage limits reset early.
 
 The Inbox items are the Needs you group at the top of the agents view: approvals, questions, plans, mail for you, errors and conversations to resume. Mail to another machine whose link is down waits under Waiting to send. A row shows the pane's name, what it asks, its session and how long it has waited. The footer offers only the keys that act on the row under the cursor. An item closes by itself when what opened it stops being true: the agent leaves `needs_input`, the mail is read, or someone looks at the pane that finished.
 
@@ -277,6 +284,8 @@ A tab with items shows the count, such as `Artifacts 3`. At 170 columns and wide
 | <kbd>N</kbd> <Since action="inbox_next_needs" /> | Go to the next agent that needs you, and from the top again after the last |
 | <kbd>g</kbd>, <kbd>G</kbd> | Go to the first or last agent. When the thread is scrolled up, <kbd>G</kbd> first shows its newest lines and follows it again |
 | <kbd>Space</kbd> | Read an approval's or a question's prompt and answer it here |
+| <kbd>O</kbd> | Switch between Agents and the [crew map](/docs/crew-map) |
+| <kbd>B</kbd> | Switch between Line, Machines and Time on the map |
 | <kbd>n</kbd> <Since action="inbox_new_agent" /> | Start a new agent. See [Starting an Agent](/docs/new-agent) |
 | <kbd>c</kbd> <Since action="inbox_compare" /> | On an attempt of a fan: compare the attempts. See [Fans, compare and judge](#fans-compare-and-judge) |
 | <kbd>o</kbd> <Since action="inbox_artifact" /> | Open what the agent showed you, such as a form, on its Artifacts tab, and use it. <kbd>Esc</kbd> goes back to the list |
@@ -604,7 +613,11 @@ A reply to an agent on a linked machine goes to the daemon on this machine, whic
 
 ### Your draft comes first
 
-A message waits while you write to the agent. tuios does not type a queued message or a mail wake when you typed into the pane less than 3 seconds ago. For Claude Code and Codex, it also waits while the input box holds text. The row shows "Waits: your draft is in the prompt box", and `get-agent-state` reports `draft_held`. A draft that holds a message for 10 minutes opens a question in the Inbox. Nothing is dropped.
+A draft can hold messages in the queue. Select the draft notice in the Inbox.
+If it offers **keep text and deliver**, press `Ctrl+K` to keep the draft and deliver the messages.
+This requires the default agent shortcuts. In Codex, it replaces the previous entry in the cut buffer.
+
+Run `tuios queue list` to see which messages still wait.
 
 ### The queue [#the-queue]
 
@@ -630,70 +643,43 @@ q1  waiting  shell  just now  build  make the backoff jitter configurable
 
 ## Reviewing an agent's changes
 
-When an agent finishes, read what it changed, leave notes on the lines you want changed, and send the notes back as one message.
+Open a pane in a Git repository.
+Press <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>v</kbd> to review its changes.
+You can also select a changed file in [Files](/docs/files-view) and press `v`.
 
-<kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>v</kbd> reviews the focused pane. <kbd>v</kbd> in the Inbox or on a rail agent row reviews that item's pane. The review opens over the whole screen: the changed files on the left, the file under the cursor on the right, and each note under its line. The code is coloured by file type in your theme's colours, and <kbd>s</kbd> puts the old and new sides next to each other on a wide screen.
+1. Select a file on the left. The right side shows the changes, including changed words and moved blocks.
+2. Press `Page Down` or `Page Up` to read a large file. Press `]` or `[` to move between groups of changes, called hunks.
+3. Press `f` to follow edits as the agent works. Moving the cursor stops follow mode.
+4. Press `c` to write a note on a line or `C` to comment on the whole hunk.
+5. Check the recipient in the note editor. Press `S` to send each agent its notes.
 
-```
-│ Review  api-fan-demo-2  Terminal f40d4b17  2 files  +2 -0  vs main  1 note
-├──────────────────┬────────────────────────────────────────────────────────
-│  M a.txt   +1 -0 │ › @@ -1 +1,2 @@
-│  U b.txt   +1 -0 │    1   1   hi
-│                  │        2 + change
-│                  │          ▌ note from a script: why this line
-```
+Use the mouse to select a file or line. Press `o` to open the file in your editor.
+If the editor accepts line numbers, it opens the selected line.
 
-<kbd>c</kbd> adds a note on the line under the cursor and <kbd>C</kbd> one on the whole hunk. <kbd>S</kbd> sends every unsent note to the agent as one message, through the queue, so it is typed when the agent is at rest. Every key is on the [Keybindings](/docs/keybindings/agents-view#the-review-overlay) page.
+The review includes committed and uncommitted work and new files.
+Run `tuios review --uncommitted` for uncommitted changes only.
+A note follows its line as the file changes. If the line disappears, tuios marks the note `outdated`.
 
-The review runs git with no hooks. A filter, textconv or diff program that only the repository's own config names does not run, so the review shows such a file as it is on disk. A filter from your global git config, such as Git LFS, still runs.
+See [review keys](/docs/keybindings/agents-view#the-review-overlay) for all shortcuts.
+Use [checkpoints](/docs/checkpoints) to inspect one turn.
 
-To read or undo what one turn changed, see [Checkpoints](/docs/checkpoints). When the work is good, [ship it](/docs/ship): commit, merge, push and open a pull request. A push that an agent asks for waits for your yes under Questions.
-
-From a shell:
-
-```bash
-tuios review api-fan-retry-2 --stat
-tuios review note -s api-fan-retry-2 api/retry.go:42 'log the attempt number here too'
-tuios review notes -s api-fan-retry-2
-tuios review send -s api-fan-retry-2
-```
-
-```
-Review of api-fan-demo-2, pane f40d4b17, against main (20e3b85): 2 files, +2 -0
-M  a.txt  +1 -0
-U  b.txt  +1 -0
-```
-
-**What is diffed.** The pane's repository, from its base: the base the worktree was made from (by `fan` or `worktree new`), else the merge base with the branch's upstream, else `HEAD`. Committed and uncommitted work show together, untracked files included. `--base` names another base, `--uncommitted` shows only what is not committed, and `--against` diffs two attempts of a fan. To open every review on the uncommitted changes, set [`[review] scope`](/docs/configuration/other-tables#the-review-table) to `uncommitted`. The diff is made through a temporary git index, so the repository, its index and its files are never changed. It stops at 400 files, 2 MiB of text or 5000 lines in one file.
-
-**Notes.** A note keeps the text of its line, so it follows the line when the file changes. A note whose line is gone is marked `outdated`. The daemon holds the notes, so every client and the CLI see the same ones. A daemon restart keeps the notes of panes that come back. Closing the pane, or removing its worktree, drops them. The message the agent receives names who wrote each note: it says "from the person" only for notes written in your attached client.
-
-Reviewing a session on another machine is not supported yet. Attach to that machine and review there, or bring the work here with `tuios worktree pull`.
-
-Step through a review, from opening it to sending the notes and keeping one attempt of a fan:
+Try a review with one agent in this example.
 
 <ReviewWalkthrough />
 
 ### Who made each hunk <Since feature="review-origins" /> [#who-made-each-hunk]
 
-The review says who made each hunk: a turn of an agent, the turn that runs now, or you. A chip at the right of each hunk header names the author, such as `claude · turn 4 · 2m ago`, `claude · turn 5 · writing` or `you · not in a turn`. A hunk that two authors made names both.
+When tuios can identify an author, it distinguishes your edits from each agent turn.
+A bar beside each changed line shows the author's color. A question mark indicates uncertainty.
+Press `@` to filter by author. Press `Space` to show or hide an author.
 
-- A bar beside each changed line, and a dot beside each file, show the colour of the author. Each agent has its own colour. You are in the caution colour.
-- tuios checks each line against the edits in the agent's transcript. A line that no edit holds, in a turn where the agent ran a tool that can write, is marked unsure with `?`.
-- The review reads the diff again when a file changes, and follows the agent that writes.
+The note editor shows who receives each note. Press `@` first to change the recipient.
+Notes on your own lines stay in your list.
 
-| Key | What it does |
-| --- | --- |
-| <kbd>@</kbd> | Show the hunks of some authors only. <kbd>space</kbd> shows or hides an author. |
-| <kbd>X</kbd> | Revert the hunk in the working file. tuios asks first for your own lines. |
-| <kbd>z</kbd> | Put the hunk back. <kbd>z</kbd> undoes the last revert or stage. |
-| <kbd>o</kbd> | Open the file in an editor pane at the line |
+Press `X` to revert the selected hunk in the working file. If tuios asks for confirmation, press `y`.
+Press `z` to undo the last revert or staging action.
 
-A note goes to the agent that made its line. The note editor names the receiver. Press <kbd>@</kbd> as the first key to give the note to another receiver. <kbd>S</kbd> sends each agent its own notes. A note on your own lines stays in the list for you.
-
-A click works on every part: click an author on a hunk header to show that author only, and click again to show everyone.
-
-From a shell, `tuios review --origins` names the author after each hunk header. With `--json`, each hunk has `origin`, `also`, `unsure` and `who`.
+Run `tuios review --origins` to read author information. Add `--json` for a script.
 
 ### Stage from the review <Since config="keybindings.review.*" /> [#stage-from-the-review]
 

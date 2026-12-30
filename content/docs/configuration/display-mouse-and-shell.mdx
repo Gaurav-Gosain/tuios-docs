@@ -6,9 +6,9 @@ icon: Settings
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/CONFIGURATION.md at 1c503e9a1dce92df0286d5da5d534f9c472045fb. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
+This page is one part of `docs/CONFIGURATION.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/CONFIGURATION.md). The [Configuration](/docs/configuration) page lists every part.
 
 ## Limits and banners [#limits-and-banners]
 
@@ -125,8 +125,10 @@ tuios does not change your files:
 - **fish 4** and **nushell** send the marks themselves, so tuios adds nothing.
 - Other shells start as they are.
 
-When your own setup already sends a mark, for example from a prompt theme or
-your own `precmd`, tuios does not send that mark again.
+When your own setup already sends the marks for the prompt, for example from a
+prompt theme or your own `precmd`, tuios does not send them again. tuios always
+sends its own marks for the start and the end of a command. They hold a random
+key, so `tuios run` can tell them from marks that a command prints.
 
 The files are in `$XDG_STATE_HOME/tuios/shell-integration`, by default
 `~/.local/state/tuios/shell-integration`. tuios writes them once and checks
@@ -147,6 +149,38 @@ tuios does not set up the shell of a remote pane: a pane that runs `ssh`, or a
 window on another machine (`--host`). To get marks there, add the lines that
 `tuios doctor shell` prints to the rc file on that machine. Then open a new
 pane.
+
+## Slow commands [#slow-commands]
+
+A shell command that runs for 15 seconds or more tells you when it ends. The
+pane must send prompt marks (see [Shell integration](#shell-integration)).
+
+- Attached clients show a toast, such as "cargo build finished in 1m 12s" or
+  "make failed after 40s, exit 2". Press the jump key or click the toast to go
+  to the pane.
+- The Inbox gets an item of kind `command`. The item closes when you focus the
+  pane.
+- There is no toast when the pane has the focus and you typed in it in the
+  last 30 seconds. The Inbox item is still added.
+- A phone notice goes out through the [`[notify]`](/docs/configuration/agents#push-notifications-to-your-phone)
+  providers when you set `notify.triggers.command = true`. It is off by
+  default.
+- Commands that use the alternate screen for most of their run, such as
+  `vim`, `less`, `htop` or `ssh`, do not count. Panes that run a known
+  agent do not count either.
+
+Press the leader, then <kbd>t</kbd>, then <kbd>C</kbd>, or run "Slow commands"
+in the command palette (`slow_commands`). The list shows the last 50 slow
+commands, newest first. Each row shows the command line, the pane, the run
+time, the exit status and the age. <kbd>Enter</kbd> goes to the pane.
+
+```toml
+[shell]
+slow_command_seconds = 15   # 0 turns it off
+```
+
+The daemon measures the run time, so a pane that no client shows counts too.
+`tuios` scripts can read the list with the `list-slow-commands` verb.
 
 ## Login shells [#login-shells]
 

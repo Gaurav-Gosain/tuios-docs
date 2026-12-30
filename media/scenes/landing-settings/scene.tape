@@ -1,14 +1,16 @@
-# Landing: the settings page, searched for theme.
+# Preview the card style on the Style tab.
 WaitFor panes 1 10s
-Run "clear; git log --oneline"
+RenameWindow "docs"
+Run "clear; cat README.md"
 Sleep 400ms
 Action split_vertical
 Sleep 400ms
-Run "clear; git --no-pager diff --stat"
+RenameWindow "shell"
+Run "clear; ls"
 Sleep 4500ms
 Action open_settings
 Sleep 800ms
-Press "/ t h e m e"
+Press "tab"
 Sleep 1200ms
 Action screenshot_screen
 Sleep 1500ms

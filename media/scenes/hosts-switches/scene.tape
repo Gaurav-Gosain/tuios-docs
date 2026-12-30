@@ -1,6 +1,6 @@
-# The link to buildbox comes up, then the palette opens.
+# The machine commands are available without an active host link.
 WaitFor panes 1 10s
 RenameWindow "shell"
-Sleep 8000ms
+Sleep 4600ms
 Action command_palette
 Sleep 800ms

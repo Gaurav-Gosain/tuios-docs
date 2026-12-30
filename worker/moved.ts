@@ -4,6 +4,8 @@
  * Each entry maps the old path to the new one, both without a trailing slash.
  */
 export const MOVED: Record<string, string> = {
+  "/docs/cli-reference/remote-control-commands-part-3":
+    "/docs/cli-reference/remote-control-commands-part-2",
   // The notes on unreleased work since v0.7.0 became the v0.8.0 notes.
   "/releases/since-v0-7-0": "/releases/v0-8-0",
   // The v0.13 summary and upgrade pages were removed. The release notes at

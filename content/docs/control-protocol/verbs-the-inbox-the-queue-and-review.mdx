@@ -6,9 +6,9 @@ icon: Terminal
 
 import { Since } from "@/components/mdx/since";
 
-{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
+{/* Written by scripts/reference-docs.mjs from tuios docs/protocol.md at 1c503e9a1dce92df0286d5da5d534f9c472045fb. Do not edit: change the doc in tuios and move reference/TUIOS_REF. */}
 
-This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
+This page is one part of `docs/protocol.md` of the [tuios repository](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/protocol.md). The [Control Protocol](/docs/control-protocol) page lists every part.
 
 ## review-diff [#review-diff]
 
@@ -21,8 +21,12 @@ left out, is written as a git tree through a temporary copy of the worktree's
 index, so its index, its files and what the agent staged are not changed.
 An untracked file larger than `[agents.checkpoints] max_untracked_mb` is left
 out of the tree and never read; it is listed with status `U`, `skipped` true
-and no counts or hunks. Every git call of one diff together is bounded at 10 seconds (`git_failed`
-past it). [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#reviewing-an-agents-changes) has the
+and no counts or hunks. A tracked file is listed the same way, with its own
+status, when one side of it is larger than 50 MB or has more than 2000000
+lines, when the changed files together are larger than 512 MB, or when the two
+sides take longer than 5 seconds to compare.
+`skip_reason` says which limit it is past. Every git call of one diff together is bounded at 10 seconds (`git_failed`
+past it). [AGENT\_STATE.md](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/AGENT_STATE.md#reviewing-an-agents-changes) has the
 whole contract.
 
 Params: `session`, `window`, `base` (a ref; omit for the worktree's recorded
@@ -39,7 +43,8 @@ the diff is of the repository that holds it. It has no `notes`, and its
 `session` and `window` are empty. It takes no `against` and no `index`. The
 Files view reads its git marks this way. Only a caller on this machine may
 give `dir`. A link is `forbidden`, and so is a pane without `admin`, which
-names a pane of its session instead. A folder in no repository is
+names a pane of its session instead. A connection restricted to its own session
+is `forbidden` too. A folder in no repository is
 `not_repo`.
 
 ```json
@@ -241,7 +246,7 @@ report channel is `forbidden`.
 ## send-review [#send-review]
 
 Send a pane's unsent notes, or the ones `ids` names (sent or not), through the
-delivery queue (see [The delivery queue](/docs/control-protocol/verbs-agents-and-messages#the-delivery-queue)). Each agent
+delivery queue (see [The delivery queue](/docs/control-protocol/verbs-agents-and-messages-part-2#the-delivery-queue)). Each agent
 gets its own notes as one message: the pane's agent, and each agent pane a
 note's `to` names. A note to the person is never sent, and `ids` naming one
 is `invalid_params`. The pane must run an agent (`invalid_params`
@@ -258,9 +263,9 @@ on `needs_input`, and nothing is queued), `human_nonce`.
 
 ```json
 {"result": {"type": "review_sent", "session": "work", "window": "4be1c09a-...", "notes": 2, "ids": ["n3", "n4"],
- "queued_id": "q7", "position": 1, "queued": 1, "delivering": true,
+ "queued_id": "q7-7f2a41", "position": 1, "queued": 1, "delivering": true,
  "messages": [{"window": "4be1c09a-...", "agent": "claude", "notes": 2, "ids": ["n3", "n4"],
-  "queued_id": "q7", "position": 1, "queued": 1, "delivering": true}]}}
+  "queued_id": "q7-7f2a41", "position": 1, "queued": 1, "delivering": true}]}}
 ```
 
 `messages` has one entry for each agent the notes went to. `queued_id`,
@@ -301,7 +306,7 @@ message is typed. Over a link it needs `write`.
 The checkpoints of a pane, oldest first. A checkpoint is the pane's git work
 tree saved as a commit under `refs/tuios/checkpoints/<window id>/<n>`: when
 its agent finishes a turn that changed a file, and before each restore. See
-[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#turn-checkpoints) for when one is taken.
+[Turn checkpoints](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/AGENT_STATE.md#turn-checkpoints) for when one is taken.
 The repository is found as for `review-diff`: none is `not_repo`, and so is a
 pane whose process runs on another machine.
 
@@ -410,13 +415,14 @@ is grouped in this order, oldest first inside each group:
 | `errored`  | A pane goes to `errored`.                                                                                                                                                                                                                           | The pane leaves `errored`.                                                                                                                  |
 | `resume`   | A restore brings back a pane with a conversation its harness can resume, with `daemon.resume_agents` on `ask`. The summary is the command.                                                                                                          | `resume-agent` types it, or the pane goes to `working` or `needs_input` (an agent is running there again).                                  |
 | `finished` | A pane's `completion_seq` goes up as it comes to rest.                                                                                                                                                                                              | An attached client focuses the pane, the agent starts another turn (`working`), blocks, or errors.                                          |
+| `notice`   | A queued message waits, fails or lacks confirmation. The client raises no alert.                                                                                                                                                                    | A change to the pane clears a temporary notice. A failure notice remains after the pane closes.                                             |
 | `outbox`   | `send-agent-message` with `host` is kept here because that machine's link is down, or a kept message was refused there. One item per machine, with `for_host`; `count` is the messages waiting, and the summary says how many and the last refusal. | Everything waiting was delivered and nothing was refused, or `dismiss-attention`, which also discards what waits.                           |
 
-Every item also closes when its pane closes (mail excepted: the message is
-still unread), when its session ends, and on `dismiss-attention`. A pane has at
-most one blocking item, one errored item and one finished item, so a harness
-repeating itself or a fan of agents moving together updates rows rather than
-adding them, and an update that changes nothing publishes nothing.
+Items close when their session ends or the person uses `dismiss-attention`.
+Closing a pane keeps unread mail and notices about messages that failed.
+A pane can have one blocking item, one error and one finished item.
+Reports of the same kind update those items. An unchanged item produces
+no event.
 
 A blocking or errored item follows the pane's latest report, not only its state
 changes. A pane that stays on `needs_input` and reports a new `blocked_by` or
@@ -430,7 +436,7 @@ sent.
 
 Params: `session` (optional; unlike most verbs, omitted means every session;
 without `host` it names a session on this machine), `kinds` (optional list,
-from `approval`, `plan`, `ask`, `question`, `mail`, `errored`, `resume`, `finished`, `outbox`),
+from `approval`, `plan`, `ask`, `question`, `mail`, `errored`, `resume`, `finished`, `notice`, `outbox`),
 `include_snoozed` (optional bool: also list the items the person snoozed,
 after the open ones and in the same order among themselves, each with
 `snoozed_until`; they are not in `counts`), `host`
@@ -458,7 +464,8 @@ for this machine, the host's name for an item of a linked host), `session`,
 (unix nanoseconds, when the item started waiting; an update keeps it), `seq`
 (the Inbox revision of the item's last change), `thread` and `count` (mail),
 `seen` (mail: how many of `count` were seen with a peek and not read),
-`completion_seq` (finished), `snoozed_until` (a snoozed item listed with
+`completion_seq` (finished), `talked` (finished and errored: the person typed
+the last prompt of the agent, so a client may alert), `snoozed_until` (a snoozed item listed with
 `include_snoozed`: when it opens again, in unix nanoseconds, or -1 for when
 its fact changes), `marked_unread` (a finished item the person reopened with
 `mark-attention` `unread`), `stale` and `seen_at` (an item of a host whose
@@ -482,9 +489,10 @@ after the listing is replayed; a `gap` means list again.
 Persistence: part of the queue survives a daemon restart. On start the daemon
 keeps the `finished` and `errored` items whose session and pane came back. It
 drops `approval` and `question` items, because the prompt died with the process
-that painted it, and `mail` items, because the message ring they point into
-does not survive a restart and thread ids start again from 1, so a saved item
-could only be merged into an unrelated new thread. An item opened while the
+that painted it. It opens `mail` items again from the unread mail to `human`, which
+is saved on its own, with the same thread ids. A queued prompt that waits for an
+answer after a restart opens an `ask` item with `queued` set to the prompt's id,
+or to `mail` for the mail of an agent. An item opened while the
 saved queue is still loading keeps its id and wins over a saved item for the
 same pane and kind. A saved item whose id such an item already holds is kept
 under a fresh id, so no two items ever share one. A snoozed `finished` or
@@ -508,7 +516,7 @@ string of terms separated by spaces, all of which must match; a term is
 fan-out group, glob), `host` (`local` or a host name, glob), `name` (window
 name, glob), `cwd` (the directory or under it; a leading `~` is the
 daemon's home), `task` (a task card the pane holds, by id, glob; see
-[Task verbs](/docs/control-protocol/verbs-agents-and-messages#task-verbs)) and `stage` (the stage of a card the pane holds;
+[Task verbs](/docs/control-protocol/verbs-agents-and-messages-part-2#task-verbs)) and `stage` (the stage of a card the pane holds;
 a done card has no holder, so `stage:done` matches no pane). Globs are `path.Match`: `*` does not cross a slash. A term a
 pane cannot answer does not match. A selector that does not parse is
 `invalid_params` naming `select`, with the keys in `accepted`.
@@ -771,7 +779,7 @@ for as long as the hold runs, and the Inbox shows the keys that answer it.
 The person answers from that line, so it has to be the whole request. The hook
 only asks for a call whose effect one argument decides and whose line shows
 that argument in full (see
-[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#approvals-from-the-inbox)). The
+[Approvals from the Inbox](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/AGENT_STATE.md#approvals-from-the-inbox)). The
 daemon checks again: a `summary` the Inbox could not show as it is, because it
 is longer than 160 bytes, has a control or format character (a bidi override,
 a zero width space), a newline, tab or doubled space, or text the Inbox would
@@ -875,7 +883,7 @@ rules, and plans.
 `[agents.approvals.risk]`: the shipped ones (recursive delete, force push, hard
 reset, clean, discard changes, pipe to shell, sudo, disk, wide permissions,
 database, infrastructure, outside the worktree) unless `builtin = false`, and
-the person's own. See [Risk rules](https://github.com/Gaurav-Gosain/tuios/blob/e96edef6ea8b5ccdb71f5113f83ec1c6c5c30a45/docs/AGENT_STATE.md#risk-rules) for what each one
+the person's own. See [Risk rules](https://github.com/Gaurav-Gosain/tuios/blob/1c503e9a1dce92df0286d5da5d534f9c472045fb/docs/AGENT_STATE.md#risk-rules) for what each one
 matches. They run on a held call's `tool` and `target` when the hook names
 them, else on its `summary`, and on the line of every `approval` item nobody
 holds (tuios's own hooks report `approve <Tool>: <what>`, which is read as that

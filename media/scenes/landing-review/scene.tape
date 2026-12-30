@@ -1,6 +1,7 @@
-# Landing: the review view of the pane's changes.
+# Review the staged changes in the sample API.
 WaitFor panes 1 10s
-Run "clear; git --no-pager diff --stat"
+RenameWindow "api"
+Run "clear; git --no-pager diff --cached --stat"
 Sleep 4500ms
 Press "ctrl+b v"
 Sleep 1500ms

@@ -76,9 +76,11 @@ export function ArticleLayout({
           <header className="mt-8 mb-10 border-fd-border border-b pb-8">
             <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-fd-muted-foreground text-xs">
               {eyebrow}
-              <time dateTime={date}>{formatPostDate(date)}</time>
-              <span aria-hidden="true">·</span>
-              <span>{minutes} min read</span>
+              <span className="inline-flex items-center gap-3">
+                <time dateTime={date}>{formatPostDate(date)}</time>
+                <span aria-hidden="true">·</span>
+                <span>{minutes} min read</span>
+              </span>
             </p>
             <h1 className="font-bold text-3xl text-fd-foreground leading-tight md:text-[2.5rem]">
               {title}

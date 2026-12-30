@@ -1,7 +1,7 @@
-# Three panes: an agent, a server and a shell. Not part of the shots.
+# Three panes with a long job, a test server and a shell.
 WaitFor panes 1 10s
 RenameWindow "api"
-Run "claude-demo"
+Run "sleep 3600"
 Sleep 600ms
 Action split_vertical
 Sleep 400ms

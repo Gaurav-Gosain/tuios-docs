@@ -11,6 +11,7 @@ describe("the generated versions", () => {
     [{ command: "close-workspace" }, "0.8.3"],
     [{ command: "hosts sync" }, "0.9.0"],
     [{ command: "notify test" }, "0.9.0"],
+    [{ action: "switch_workspace_1" }, "0.0.23"],
     [{ verb: "subscribe" }, "0.8.0"],
   ] as [SinceProps, string][])("%o is %s", (props, version) => {
     expect(resolveSince(props)).toBe(version);
