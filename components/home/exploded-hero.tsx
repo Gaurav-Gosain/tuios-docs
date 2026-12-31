@@ -553,7 +553,7 @@ const CAPTIONS: { layer: LayerId; title: string; body: ReactNode }[] = [
   },
   {
     layer: "chrome",
-    title: "Chrome",
+    title: "Dock and sidebar",
     body: "The dock and the sidebar are layers too. tuios draws them last, over everything else.",
   },
   {
@@ -833,7 +833,7 @@ export function ExplodedHero() {
               A window manager inside your terminal
             </h2>
             <p className="xh-outro-body">
-              Panes, floating windows and chrome, stacked by depth and drawn as
+              Panes, floating windows, the dock and the sidebar, stacked by depth and drawn as
               one frame. The daemon keeps it all running when you close the
               terminal.
             </p>
