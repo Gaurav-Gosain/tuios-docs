@@ -833,9 +833,9 @@ export function ExplodedHero() {
               A window manager inside your terminal
             </h2>
             <p className="xh-outro-body">
-              Panes, floating windows, the dock and the sidebar, stacked by depth and drawn as
-              one frame. The daemon keeps it all running when you close the
-              terminal.
+              Panes, floating windows, the dock and the sidebar, stacked by
+              depth and drawn as one frame. The daemon keeps it all running when
+              you close the terminal.
             </p>
           </div>
         </div>
