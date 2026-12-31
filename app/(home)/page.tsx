@@ -224,7 +224,8 @@ export default function HomePage() {
             href="/docs/configuration"
           >
             Every option on one searchable page, with a dot on what you changed.
-            Pick a theme, a background for panes, the dock and the sidebar, borders and glyphs.
+            Pick a theme, a background for panes, the dock and the sidebar,
+            borders and glyphs.
           </Feature>
           <Feature
             icon={<SquareTerminal />}
